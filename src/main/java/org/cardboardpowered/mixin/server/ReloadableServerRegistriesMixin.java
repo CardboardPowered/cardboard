@@ -11,15 +11,24 @@ import io.papermc.paper.registry.PaperRegistryListenerManager;
 import io.papermc.paper.registry.data.util.Conversions;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+
+import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.core.HolderLookup.RegistryLookup;
+import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.RegistrationInfo;
+import net.minecraft.core.Registry.PendingTags;
+import net.minecraft.core.RegistryAccess.Frozen;
 import net.minecraft.core.WritableRegistry;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryDataLoader;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.RegistryLayer;
 import net.minecraft.server.ReloadableServerRegistries;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -41,7 +50,7 @@ public class ReloadableServerRegistriesMixin {
 	 * @reason Implement Paper's "Add RegistryAccess for managing Registries".patch
 	 */
     @SuppressWarnings("unchecked")
-    @Overwrite
+    /*@Overwrite
 	private static <T extends Validatable> CompletableFuture<WritableRegistry<?>> scheduleRegistryLoad(LootDataType<T> type, RegistryOps<JsonElement> ops, ResourceManager resourceManager, Executor prepareExecutor) {
         return CompletableFuture.supplyAsync(() -> {
             MappedRegistry writableRegistry = new MappedRegistry(type.registryKey(), Lifecycle.experimental());
@@ -60,6 +69,30 @@ public class ReloadableServerRegistriesMixin {
             
             return writableRegistry;
         }, prepareExecutor);
+    }*/
+    
+	/**
+	 * @author Cardboard
+	 * @reason Implement Paper's "Add RegistryAccess for managing Registries".patch
+	 */
+    @Overwrite
+    public static CompletableFuture<ReloadableServerRegistries.LoadResult> reload(
+    		final LayeredRegistryAccess<RegistryLayer> context, final List<PendingTags<?>> updatedContextTags, final ResourceManager manager, final Executor executor
+    		) {
+    	List<RegistryLookup<?>> contextRegistriesWithTags = TagLoader.buildUpdatedLookups(
+    			context.getAccessForLoading(RegistryLayer.RELOADABLE), updatedContextTags
+    			);
+    	Provider loadingContextWithTags = Provider.create(contextRegistriesWithTags.stream());
+    	return RegistryDataLoader.load(manager, contextRegistriesWithTags, RegistryDataLoader.RELOADABLE_REGISTRIES, executor)
+    			.thenApplyAsync(newlyLoadedRegistries -> createAndValidateFullContext(context, loadingContextWithTags, newlyLoadedRegistries), executor);
+    }
+    
+    @Shadow
+    private static ReloadableServerRegistries.LoadResult createAndValidateFullContext(
+    	      final LayeredRegistryAccess<RegistryLayer> contextLayers, final Provider contextLookupWithUpdatedTags, final Frozen reloadableRegistries
+    	   ) {
+			return null;
+    	// Shadowed method, no implementation needed here
     }
 
 	/*

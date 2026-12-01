@@ -5,12 +5,22 @@ import com.google.common.collect.Iterables;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import com.mojang.authlib.yggdrasil.ProfileResult;
-import com.mojang.datafixers.util.Either;
+import com.mojang.authlib.services.ProfileResult;
 import io.papermc.paper.profile.MutablePropertyMap;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.util.Util;
-import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.component.ResolvableProfile;
 import org.apache.commons.lang3.StringUtils;
 import org.bukkit.Bukkit;
@@ -24,31 +34,9 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
-
 @NullMarked
 @SerializableAs("PlayerProfile")
 public final class CraftPlayerProfile implements PlayerProfile, com.destroystokyo.paper.profile.SharedPlayerProfile, com.destroystokyo.paper.profile.PlayerProfile { // Paper
-
-    public static GameProfile validateSkullProfile(GameProfile gameProfile) {
-        // The GameProfile needs to contain either both a uuid and textures, or a name.
-        // The GameProfile always has a name or a uuid, so checking if it has a name is sufficient.
-        boolean isValidSkullProfile = (gameProfile.name() != null)
-                || gameProfile.properties().containsKey(CraftPlayerTextures.PROPERTY_NAME);
-        Preconditions.checkArgument(isValidSkullProfile, "The skull profile is missing a name or textures!");
-        Preconditions.checkArgument(gameProfile.name().length() <= 16, "The name of the profile is longer than 16 characters");
-        Preconditions.checkArgument(net.minecraft.util.StringUtil.isValidPlayerName(gameProfile.name()), "The name of the profile contains invalid characters: %s", gameProfile.name());
-        final PropertyMap properties = gameProfile.properties();
-        Preconditions.checkArgument(properties.size() <= 16, "The profile contains more than 16 properties");
-        for (final Property property : properties.values()) {
-            Preconditions.checkArgument(property.name().length() <= 64, "The name of a property is longer than 64 characters");
-            Preconditions.checkArgument(property.value().length() <= Short.MAX_VALUE, "The value of a property is longer than 32767 characters");
-            Preconditions.checkArgument(property.signature() == null || property.signature().length() <= 1024, "The signature of a property is longer than 1024 characters");
-        }
-        return gameProfile;
-    }
 
     public static @Nullable Property getProperty(GameProfile profile, String propertyName) {
         return Iterables.getFirst(profile.properties().get(propertyName), null);
@@ -181,9 +169,14 @@ public final class CraftPlayerProfile implements PlayerProfile, com.destroystoky
     @Override
     public ResolvableProfile buildResolvableProfile() {
         this.rebuildDirtyProperties();
-        return this.properties.isEmpty() && (name == null) != (uniqueId == null) // Heuristic copied from net.minecraft.world.item.component.ResolvableProfile.create
-            ? new ResolvableProfile.Dynamic(name == null ? Either.right(uniqueId) : Either.left(name), PlayerSkin.Patch.EMPTY)
-            : ResolvableProfile.createResolved(this.buildGameProfile());
+        if (this.properties.isEmpty() && (this.name == null) != (this.uniqueId == null)) { // Heuristic copied from ResolvableProfile.create
+            if (this.name == null) {
+                return ResolvableProfile.createUnresolved(this.uniqueId);
+            } else {
+                return ResolvableProfile.createUnresolved(this.name);
+            }
+        }
+        return ResolvableProfile.createResolved(this.buildGameProfile());
     }
 
     // This always returns a new GameProfile instance to ensure that property changes to the original or previously
@@ -207,20 +200,8 @@ public final class CraftPlayerProfile implements PlayerProfile, com.destroystoky
         builder.append(", name=");
         builder.append(this.getName());
         builder.append(", properties=");
-        builder.append(CraftPlayerProfile.toString(this.properties));
+        builder.append(this.properties);
         builder.append("]");
-        return builder.toString();
-    }
-
-    public static String toString(PropertyMap propertyMap) {
-        StringBuilder builder = new StringBuilder();
-        builder.append("{");
-        propertyMap.asMap().forEach((propertyName, properties) -> {
-            builder.append(propertyName);
-            builder.append("=");
-            builder.append(properties.stream().map(CraftProfileProperty::toString).collect(Collectors.joining(",", "[", "]")));
-        });
-        builder.append("}");
         return builder.toString();
     }
 

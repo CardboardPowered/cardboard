@@ -12,4 +12,10 @@ public record PaperTeleportRandomly(
     public net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect getHandle() {
         return this.impl;
     }
+    
+    @Override
+    public boolean directionalParticles() {
+        return this.impl.directionalParticles();
+    }
+    
 }

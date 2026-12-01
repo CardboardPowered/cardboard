@@ -6,6 +6,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.cardboardpowered.bridge.network.IServerCommonNetwork;
 import org.cardboardpowered.bridge.server.level.ServerPlayerBridge;
 
 public class PaperPlayerGameConnection extends PaperCommonConnection<ServerGamePacketListenerImpl> implements PlayerGameConnection {
@@ -50,5 +51,11 @@ public class PaperPlayerGameConnection extends PaperCommonConnection<ServerGameP
 	public boolean isConnected() {
 		return getPlayer().isConnected();
 	}
+	
+    @Override
+    public String getClientBrandName() {
+    	return ((IServerCommonNetwork)this.handle).cb$client_brand();
+    }
+
 
 }

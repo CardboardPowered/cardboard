@@ -1,9 +1,25 @@
 package org.bukkit.craftbukkit.inventory;
 
+import java.util.AbstractList;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.bukkit.Material;
+import org.bukkit.configuration.serialization.DelegateDeserialization;
+import org.bukkit.craftbukkit.util.CraftChatMessage;
+import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.inventory.meta.WritableBookMeta;
+import org.jetbrains.annotations.NotNull;
+
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
+
+import net.kyori.adventure.inventory.Book;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
@@ -11,20 +27,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.server.network.FilteredText;
 import net.minecraft.world.item.component.WritableBookContent;
-import org.bukkit.Material;
-import org.bukkit.configuration.serialization.DelegateDeserialization;
-import org.bukkit.craftbukkit.util.CraftChatMessage;
-import org.bukkit.inventory.meta.BookMeta;
-import org.bukkit.inventory.meta.WritableBookMeta;
-
-import java.util.*;
-// Spigot end
 
 @DelegateDeserialization(SerializableMeta.class)
 public class CraftMetaBook extends CraftMetaItem implements BookMeta, WritableBookMeta {
+
     @ItemMetaKey.Specific(ItemMetaKey.Specific.To.NBT)
     static final ItemMetaKeyType<WritableBookContent> BOOK_CONTENT = new ItemMetaKeyType<>(DataComponents.WRITABLE_BOOK_CONTENT);
     static final ItemMetaKey BOOK_PAGES = new ItemMetaKey("pages");
+
     static final int MAX_PAGES = WritableBookContent.MAX_PAGES; // SPIGOT-6911: Use Minecraft limits // Paper
     static final int MAX_PAGE_LENGTH = WritableBookContent.PAGE_EDIT_LENGTH; // SPIGOT-6911: Use Minecraft limits
 
@@ -55,11 +65,11 @@ public class CraftMetaBook extends CraftMetaItem implements BookMeta, WritableBo
         }
     }
 
-    CraftMetaBook(DataComponentPatch tag, java.util.Set<net.minecraft.core.component.DataComponentType<?>> extraHandledDcts) {
-        super(tag, extraHandledDcts);
+    CraftMetaBook(DataComponentPatch patch, java.util.Set<net.minecraft.core.component.DataComponentType<?>> extraHandledComponents) {
+        super(patch, extraHandledComponents);
 
-        getOrEmpty(tag, CraftMetaBook.BOOK_CONTENT).ifPresent((writable) -> {
-            List<Filterable<String>> pages = writable.pages();
+        getOrEmpty(patch, CraftMetaBook.BOOK_CONTENT).ifPresent((bookContent) -> {
+            List<Filterable<String>> pages = bookContent.pages();
             this.pages = new ArrayList<>(pages.size());
 
             // Note: We explicitly check for and truncate oversized books and pages,
@@ -88,7 +98,7 @@ public class CraftMetaBook extends CraftMetaItem implements BookMeta, WritableBo
     }
 
     @Override
-    void applyToItem(Applicator tag) {
+    void applyToItem(CraftMetaItem.Applicator tag) {
         super.applyToItem(tag);
 
         if (this.pages != null) {
@@ -168,7 +178,7 @@ public class CraftMetaBook extends CraftMetaItem implements BookMeta, WritableBo
     }
 
     @Override
-    public BookMeta title(net.kyori.adventure.text.Component title) {
+    public org.bukkit.inventory.meta.BookMeta title(net.kyori.adventure.text.Component title) {
         return this;
     }
 
@@ -178,7 +188,7 @@ public class CraftMetaBook extends CraftMetaItem implements BookMeta, WritableBo
     }
 
     @Override
-    public BookMeta author(net.kyori.adventure.text.Component author) {
+    public org.bukkit.inventory.meta.BookMeta author(net.kyori.adventure.text.Component author) {
         return this;
     }
 
@@ -233,53 +243,6 @@ public class CraftMetaBook extends CraftMetaItem implements BookMeta, WritableBo
 
             this.pages.add(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(page));
         }
-    }
-
-    private CraftMetaBook(List<net.kyori.adventure.text.Component> pages) {
-        super((CraftMetaItem) org.bukkit.Bukkit.getItemFactory().getItemMeta(Material.WRITABLE_BOOK));
-        this.pages = pages.subList(0, Math.min(MAX_PAGES, pages.size())).stream().map(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()::serialize).collect(java.util.stream.Collectors.toList());
-    }
-
-    static class CraftMetaBookBuilder implements BookMetaBuilder {
-        protected final List<net.kyori.adventure.text.Component> pages = new ArrayList<>();
-
-        @Override
-        public BookMetaBuilder title(net.kyori.adventure.text.Component title) {
-            return this;
-        }
-
-        @Override
-        public BookMetaBuilder author(net.kyori.adventure.text.Component author) {
-            return this;
-        }
-
-        @Override
-        public BookMetaBuilder addPage(net.kyori.adventure.text.Component page) {
-            this.pages.add(page);
-            return this;
-        }
-
-        @Override
-        public BookMetaBuilder pages(net.kyori.adventure.text.Component... pages) {
-            java.util.Collections.addAll(this.pages, pages);
-            return this;
-        }
-
-        @Override
-        public BookMetaBuilder pages(java.util.Collection<net.kyori.adventure.text.Component> pages) {
-            this.pages.addAll(pages);
-            return this;
-        }
-
-        @Override
-        public BookMeta build() {
-            return new CraftMetaBook(this.pages);
-        }
-    }
-
-    @Override
-    public BookMetaBuilder toBuilder() {
-        return new CraftMetaBookBuilder();
     }
 
     @Override
@@ -407,9 +370,14 @@ public class CraftMetaBook extends CraftMetaItem implements BookMeta, WritableBo
         return builder;
     }
 
+    @Override
+    public @NotNull Book asBook() {
+        return Book.book(pages());
+    }
+
     // Spigot start
-    private Spigot spigot = new SpigotMeta();
-    private class SpigotMeta extends Spigot {
+    private BookMeta.Spigot spigot = new SpigotMeta();
+    private class SpigotMeta extends BookMeta.Spigot {
 
         private String pageToJSON(String page) {
             // Convert from plain String to JSON (similar to conversion between writable books and written books):
@@ -491,7 +459,7 @@ public class CraftMetaBook extends CraftMetaItem implements BookMeta, WritableBo
     }
 
     @Override
-    public Spigot spigot() {
+    public BookMeta.Spigot spigot() {
         return this.spigot;
     }
     // Spigot end

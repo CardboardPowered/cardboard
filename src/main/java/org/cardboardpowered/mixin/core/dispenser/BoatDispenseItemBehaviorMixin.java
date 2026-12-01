@@ -34,6 +34,7 @@ public class BoatDispenseItemBehaviorMixin {
     @Shadow
     private EntityType<? extends AbstractBoat> type;
 
+    /*
     public ItemStack dispenseSilently(BlockSource isourceblock, ItemStack itemstack) {
         Direction enumdirection = (Direction) isourceblock.state().getValue(DispenserBlock.FACING);
         ServerLevel worldserver = isourceblock.level();
@@ -90,6 +91,6 @@ public class BoatDispenseItemBehaviorMixin {
         // entityboat.setVariant(this.boatType);
         if (!worldserver.addFreshEntity(entityboat)) itemstack.grow(1); // CraftBukkit
         return itemstack;
-    }
+    }*/
 
 }

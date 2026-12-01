@@ -7,9 +7,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.properties.Property;
-import com.mojang.authlib.yggdrasil.ServicesKeySet;
-import com.mojang.authlib.yggdrasil.ServicesKeyType;
-import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
+import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+import com.mojang.authlib.services.ServicesKeySet;
+import com.mojang.authlib.services.ServicesKeyType;
 import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -23,113 +23,99 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 public final class CraftProfileProperty {
 
-	private static final ServicesKeySet PUBLIC_KEYS;
+    /**
+     * Different JSON formatting styles to use for encoded property values.
+     */
+    public interface JsonFormatter {
 
-	public static boolean hasValidSignature(Property property) {
-		return property.hasSignature() && PUBLIC_KEYS.keys(ServicesKeyType.PROFILE_PROPERTY).stream().anyMatch(key -> key.validateProperty(property));
-	}
+        /**
+         * A {@link JsonFormatter} that uses a compact formatting style.
+         */
+        JsonFormatter COMPACT = new JsonFormatter() {
 
-	@Nullable
-	private static String decodeBase64(String encoded) {
-		try {
-			return new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
-		} catch (IllegalArgumentException var2) {
-			return null;
-		}
-	}
+            private final Gson gson = new GsonBuilder().create();
 
-	@Nullable
-	public static JsonObject decodePropertyValue(String encodedPropertyValue) {
-		String json = decodeBase64(encodedPropertyValue);
-		if (json == null) {
-			return null;
-		} else {
-			try {
-				JsonElement jsonElement = JsonParser.parseString(json);
-				return !jsonElement.isJsonObject() ? null : jsonElement.getAsJsonObject();
-			} catch (JsonParseException var3) {
-				return null;
-			}
-		}
-	}
+            @Override
+            public String format(JsonElement jsonElement) {
+                return this.gson.toJson(jsonElement);
+            }
+        };
 
-	public static String encodePropertyValue(JsonObject propertyValue, CraftProfileProperty.JsonFormatter formatter) {
-		String json = formatter.format(propertyValue);
-		return Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
-	}
+        String format(JsonElement jsonElement);
+    }
 
-	public static String toString(Property property) {
-		StringBuilder builder = new StringBuilder();
-		builder.append("{");
-		builder.append("name=");
-		builder.append(property.name());
-		builder.append(", value=");
-		builder.append(property.value());
-		builder.append(", signature=");
-		builder.append(property.signature());
-		builder.append("}");
-		return builder.toString();
-	}
+    private static final ServicesKeySet PUBLIC_KEYS;
 
-	public static int hashCode(Property property) {
-		int result = 1;
-		result = 31 * result + Objects.hashCode(property.name());
-		result = 31 * result + Objects.hashCode(property.value());
-		return 31 * result + Objects.hashCode(property.signature());
-	}
+    static {
+        try {
+            PUBLIC_KEYS = MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY).getServicesKeySet();
+        } catch (Exception e) {
+            throw new Error("Could not load yggdrasil_session_pubkey.der! This indicates a bug.");
+        }
+    }
 
-	public static boolean equals(@Nullable Property property, @Nullable Property other) {
-		if (property != null && other != null) {
-			if (!Objects.equals(property.value(), other.value())) {
-				return false;
-			} else {
-				return !Objects.equals(property.name(), other.name()) ? false : Objects.equals(property.signature(), other.signature());
-			}
-		} else {
-			return property == other;
-		}
-	}
+    public static boolean hasValidSignature(Property property) {
+        return property.hasSignature() && CraftProfileProperty.PUBLIC_KEYS.keys(ServicesKeyType.PROFILE_PROPERTY).stream().anyMatch((key) -> key.validateProperty(property));
+    }
 
-	public static Map<String, Object> serialize(Property property) {
-		Map<String, Object> map = new LinkedHashMap<>();
-		map.put("name", property.name());
-		map.put("value", property.value());
-		if (property.hasSignature()) {
-			map.put("signature", property.signature());
-		}
+    private static @Nullable String decodeBase64(String encoded) {
+        try {
+            return new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return null; // Invalid input
+        }
+    }
 
-		return map;
-	}
+    public static @Nullable JsonObject decodePropertyValue(String encodedPropertyValue) {
+        String json = CraftProfileProperty.decodeBase64(encodedPropertyValue);
+        if (json == null) return null;
+        try {
+            JsonElement jsonElement = JsonParser.parseString(json);
+            if (!jsonElement.isJsonObject()) return null;
+            return jsonElement.getAsJsonObject();
+        } catch (JsonParseException e) {
+            return null; // Invalid input
+        }
+    }
 
-	public static Property deserialize(Map<?, ?> map) {
-		String name = ConfigSerializationUtil.getString(map, "name", false);
-		String value = ConfigSerializationUtil.getString(map, "value", false);
-		String signature = ConfigSerializationUtil.getString(map, "signature", true);
-		return new Property(name, value, signature);
-	}
+    public static String encodePropertyValue(JsonObject propertyValue, JsonFormatter formatter) {
+        String json = formatter.format(propertyValue);
+        return Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
+    }
 
-	private CraftProfileProperty() {
-	}
+    public static int hashCode(Property property) {
+        int result = 1;
+        result = 31 * result + Objects.hashCode(property.name());
+        result = 31 * result + Objects.hashCode(property.value());
+        result = 31 * result + Objects.hashCode(property.signature());
+        return result;
+    }
 
-	static {
-		try {
-			PUBLIC_KEYS = new YggdrasilAuthenticationService(Proxy.NO_PROXY).getServicesKeySet();
-		} catch (Exception var1) {
-			throw new Error("Could not load yggdrasil_session_pubkey.der! This indicates a bug.");
-		}
-	}
+    public static boolean equals(@Nullable Property property, @Nullable Property other) {
+        if (property == null || other == null) return (property == other);
+        if (!Objects.equals(property.value(), other.value())) return false;
+        if (!Objects.equals(property.name(), other.name())) return false;
+        if (!Objects.equals(property.signature(), other.signature())) return false;
+        return true;
+    }
 
-	public interface JsonFormatter {
-		CraftProfileProperty.JsonFormatter COMPACT = new CraftProfileProperty.JsonFormatter() {
-			private final Gson gson = new GsonBuilder().create();
+    public static Map<String, Object> serialize(Property property) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("name", property.name());
+        map.put("value", property.value());
+        if (property.hasSignature()) {
+            map.put("signature", property.signature());
+        }
+        return map;
+    }
 
-			@Override
-			public String format(JsonElement jsonElement) {
-				return this.gson.toJson(jsonElement);
-			}
-		};
+    public static Property deserialize(Map<?, ?> map) {
+        String name = ConfigSerializationUtil.getString(map, "name", false);
+        String value = ConfigSerializationUtil.getString(map, "value", false);
+        String signature = ConfigSerializationUtil.getString(map, "signature", true);
+        return new Property(name, value, signature);
+    }
 
-		String format(JsonElement var1);
-	}
-
+    private CraftProfileProperty() {
+    }
 }

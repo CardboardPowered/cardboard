@@ -56,16 +56,16 @@ public class CraftZombie extends CraftMonster implements Zombie {
     public int getConversionTime() {
         Preconditions.checkState(this.isConverting(), "Entity not converting");
 
-        return this.getHandle().conversionTime;
+        return this.getHandle().drowningTracker.conversionTime;
     }
 
     @Override
     public void setConversionTime(int time) {
         if (time < 0) {
-            this.getHandle().conversionTime = -1;
-            this.getHandle().getEntityData().set(net.minecraft.world.entity.monster.zombie.Zombie.DATA_DROWNED_CONVERSION_ID, false);
+            this.getHandle().drowningTracker.setConverting(false);
+            this.getHandle().drowningTracker.setAfflictionTime(-1);
         } else {
-            this.getHandle().startUnderWaterConversion(time);
+            this.startDrowning(time);
         }
     }
 
@@ -90,7 +90,7 @@ public class CraftZombie extends CraftMonster implements Zombie {
 
     @Override
     public void startDrowning(int drownedConversionTime) {
-        getHandle().startUnderWaterConversion(drownedConversionTime);
+    	this.getHandle().drowningTracker.startConversion(drownedConversionTime);
     }
 
     @Override

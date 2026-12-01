@@ -4,6 +4,7 @@ import com.google.common.base.Preconditions;
 
 import org.cardboardpowered.TeleportTargetExtra;
 import org.cardboardpowered.bridge.world.entity.EntityBridge;
+import org.cardboardpowered.impl.world.CardboardTreeType;
 
 // import io.papermc.paper.block.fluid.FluidData;
 // import io.papermc.paper.block.fluid.PaperFluidData;
@@ -20,6 +21,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -30,7 +32,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChorusFlowerBlock;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -212,6 +214,11 @@ public abstract class CraftRegionAccessor implements RegionAccessor {
     	return false;
     }
 
+    public boolean generateTree(WorldGenLevel access, ChunkGenerator chunkGenerator, BlockPos pos, RandomSource random, TreeType treeType) {
+        return CardboardTreeType.generateTree(access, chunkGenerator, pos, random, treeType, isNormalWorld());
+    }
+    
+    /*
     public boolean generateTree(WorldGenLevel access, ChunkGenerator chunkGenerator, BlockPos pos, net.minecraft.util.RandomSource random, TreeType treeType) {
         ResourceKey<ConfiguredFeature<?, ?>> gen;
         switch (treeType) {
@@ -310,6 +317,7 @@ public abstract class CraftRegionAccessor implements RegionAccessor {
         Holder<ConfiguredFeature<?, ?>> holder = access.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE).get(gen).orElse(null);
         return holder != null ? (holder.value()).place(access, chunkGenerator, random, pos) : false;
     }
+    */
 
     public org.bukkit.entity.Entity spawnEntity(Location location, EntityType entityType) {
         return this.spawn(location, entityType.getEntityClass());
@@ -474,7 +482,9 @@ public abstract class CraftRegionAccessor implements RegionAccessor {
             clazz = Arrow.class;
             runOld = other -> ((Arrow)((EntityBridge)other).getBukkitEntity()).setBasePotionType(PotionType.WATER);
         }
-        CraftEntityTypes.EntityTypeData entityTypeData = CraftEntityTypes.getEntityTypeData(clazz);
+
+        CraftEntityTypes.EntityTypeData<?, ?> entityTypeData = CraftEntityTypes.getEntityTypeData(clazz);
+        
         if (entityTypeData == null || entityTypeData.spawnFunction() == null) {
 
         	try {

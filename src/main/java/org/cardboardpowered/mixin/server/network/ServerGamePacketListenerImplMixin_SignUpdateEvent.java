@@ -10,6 +10,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+
+import java.util.List;
+
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.SignChangeEvent;
@@ -31,23 +34,25 @@ public class ServerGamePacketListenerImplMixin_SignUpdateEvent {
     @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ServerboundSignUpdatePacket;getLines()[Ljava/lang/String;"), method = "handleSignUpdate", cancellable = true)
     public void fireSignUpdateEvent(ServerboundSignUpdatePacket packet, CallbackInfo ci) {
         try {
-            String[] astring = packet.getLines();
+            List<String> astring = packet.lines();
     
             Player player = (Player) ((ServerPlayerBridge)this.player).getBukkitEntity();
-            int x = packet.getPos().getX();
-            int y = packet.getPos().getY();
-            int z = packet.getPos().getZ();
+            int x = packet.pos().getX();
+            int y = packet.pos().getY();
+            int z = packet.pos().getZ();
             String[] lines = new String[4];
     
-            for (int i = 0; i < astring.length; ++i)
-                lines[i] = ChatFormatting.stripFormatting(ChatFormatting.stripFormatting(astring[i]));
+            for (int i = 0; i < astring.size(); ++i) {
+                lines[i] = ChatFormatting.stripFormatting(ChatFormatting.stripFormatting(astring.get(i)));
+            }
+
             ((MinecraftServerBridge)CraftServer.server).cardboard_runOnMainThread(() -> {
                 try {
                     SignChangeEvent event = new SignChangeEvent((org.bukkit.craftbukkit.block.CraftBlock) player.getWorld().getBlockAt(x, y, z), player, lines);
                     CraftServer.INSTANCE.getPluginManager().callEvent(event);
             
                     if (!event.isCancelled()) {
-                        BlockEntity tileentity = this.player.level().getBlockEntity(packet.getPos());
+                        BlockEntity tileentity = this.player.level().getBlockEntity(packet.pos());
                         SignBlockEntity tileentitysign = (SignBlockEntity) tileentity;
                         System.arraycopy(CraftSign.sanitizeLines(event.getLines()), 0, ((SignBlockEntityBridge)tileentitysign).getTextBF(), 0, 4);
                         //tileentitysign.editable = false;

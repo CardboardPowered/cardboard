@@ -948,3 +948,27 @@ accessible field net/minecraft/tags/TagEntry tag Z
 accessible field net/minecraft/tags/TagEntry required Z
 accessible field net/minecraft/world/level/Level levelData Lnet/minecraft/world/level/storage/WritableLevelData;
 accessible field net/minecraft/server/level/ServerLevel entityManager Lnet/minecraft/world/level/entity/PersistentEntitySectionManager;
+accessible method net/minecraft/world/level/storage/loot/LootContext <init> (Lnet/minecraft/world/level/storage/loot/LootParams;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/HolderGetter$Provider;)V
+accessible field net/minecraft/world/level/storage/loot/LootContext$Builder params Lnet/minecraft/world/level/storage/loot/LootParams;
+accessible field net/minecraft/world/level/storage/loot/LootContext$Builder random Lnet/minecraft/util/RandomSource;
+accessible class net/minecraft/core/component/Removed
+accessible method net/minecraft/world/level/block/entity/CreakingHeartBlockEntity getCreakingProtector ()Ljava/util/Optional;
+accessible method net/minecraft/world/level/block/entity/CreakingHeartBlockEntity clearCreakingInfo ()V
+accessible method net/minecraft/world/level/block/entity/CreakingHeartBlockEntity spawnProtector (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/block/entity/CreakingHeartBlockEntity;)Lnet/minecraft/world/entity/monster/creaking/Creaking;
+accessible method net/minecraft/world/level/block/entity/CreakingHeartBlockEntity spreadResin (Lnet/minecraft/server/level/ServerLevel;)Ljava/util/Optional;
+accessible method net/minecraft/world/entity/monster/Enderman teleportTowards (Lnet/minecraft/world/entity/Entity;)Z
+accessible method net/minecraft/world/entity/monster/Enderman teleport ()Z
+accessible method net/minecraft/world/entity/player/Player canCriticalAttack (Lnet/minecraft/world/entity/Entity;)Z
+accessible field net/minecraft/world/entity/monster/skeleton/Skeleton freezingTracker Lnet/minecraft/world/entity/ConversionTracker;
+accessible field net/minecraft/world/entity/ConversionTracker conversionTime I
+accessible field net/minecraft/world/entity/ConversionTracker afflictionTime I
+accessible method net/minecraft/world/entity/ConversionTracker setConverting (Z)V
+accessible method net/minecraft/world/entity/monster/cubemob/SulfurCube setFuse (I)V
+accessible field net/minecraft/world/entity/monster/cubemob/SulfurCube MAX_FUSE Lnet/minecraft/network/syncher/EntityDataAccessor;
+accessible method net/minecraft/world/entity/AgeableMob setAgeLocked (Z)V
+accessible field net/minecraft/server/ServerAdvancementManager advancements Ljava/util/Map;
+mutable field net/minecraft/server/ServerAdvancementManager advancements Ljava/util/Map;
+accessible field net/minecraft/world/entity/monster/zombie/Zombie drowningTracker Lnet/minecraft/world/entity/ConversionTracker;
+accessible field net/minecraft/world/item/crafting/TransmuteRecipe result Lnet/minecraft/world/item/crafting/TransmuteResult;
+accessible field net/minecraft/world/damagesource/CombatTracker lastDamageTime I
+accessible field net/minecraft/resources/RegistryLoadTask concurrentRegistrationGetter Lnet/minecraft/core/registries/ConcurrentHolderGetter;

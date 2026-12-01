@@ -92,81 +92,81 @@ public final class CraftChatMessage {
                     this.appendNewComponent(index);
                 }
                 switch (groupId) {
-                    case 1:
-                        char c = match.toLowerCase(Locale.ROOT).charAt(1);
-                        ChatFormatting format = CraftChatMessage.formatMap.get(c);
+                case 1:
+                    char c = match.toLowerCase(Locale.ROOT).charAt(1);
+                    ChatFormatting format = CraftChatMessage.formatMap.get(c);
 
-                        if (c == 'x') {
-                            this.hex = new StringBuilder("#");
-                        } else if (this.hex != null) {
-                            this.hex.append(c);
+                    if (c == 'x') {
+                        this.hex = new StringBuilder("#");
+                    } else if (this.hex != null) {
+                        this.hex.append(c);
 
-                            if (this.hex.length() == 7) {
-                                this.modifier = StringMessage.RESET.withColor(TextColor.parseColor(this.hex.toString()).result().orElse(null)); // Paper
-                                this.hex = null;
-                            }
-                        } else if (format.isFormat() && format != ChatFormatting.RESET) {
-                            switch (format) {
-                                case BOLD:
-                                    this.modifier = this.modifier.withBold(Boolean.TRUE);
-                                    break;
-                                case ITALIC:
-                                    this.modifier = this.modifier.withItalic(Boolean.TRUE);
-                                    break;
-                                case STRIKETHROUGH:
-                                    this.modifier = this.modifier.withStrikethrough(Boolean.TRUE);
-                                    break;
-                                case UNDERLINE:
-                                    this.modifier = this.modifier.withUnderlined(Boolean.TRUE);
-                                    break;
-                                case OBFUSCATED:
-                                    this.modifier = this.modifier.withObfuscated(Boolean.TRUE);
-                                    break;
-                                default:
-                                    throw new AssertionError("Unexpected message format");
-                            }
-                        } else { // Color resets formatting
-                            Style previous = modifier;
-                            modifier = (!hasReset ? RESET : EMPTY).withColor(format);
-                            hasReset = true;
-                            if (previous.isBold()) {
-                                modifier = modifier.withBold(false);
-                            }
-                            if (previous.isItalic()) {
-                                modifier = modifier.withItalic(false);
-                            }
-                            if (previous.isObfuscated()) {
-                                modifier = modifier.withObfuscated(false);
-                            }
-                            if (previous.isStrikethrough()) {
-                                modifier = modifier.withStrikethrough(false);
-                            }
-                            if (previous.isUnderlined()) {
-                                modifier = modifier.withUnderlined(false);
-                            }
+                        if (this.hex.length() == 7) {
+                            this.modifier = StringMessage.RESET.withColor(TextColor.parseColor(this.hex.toString()).result().orElse(null)); // Paper
+                            this.hex = null;
                         }
-                        needsAdd = true;
-                        break;
-                    case 2:
-                        if (plain) {
-                            this.appendNewComponent(matcher.end(groupId));
-                        } else {
-                            if (!(match.startsWith("http://") || match.startsWith("https://"))) {
-                                match = "http://" + match;
-                            }
-                            ExtraCodecs.UNTRUSTED_URI.parse(JavaOps.INSTANCE, match).ifSuccess(uri -> {
-                                this.modifier = this.modifier.withClickEvent(new ClickEvent.OpenUrl(uri));
-                            });
-                            this.appendNewComponent(matcher.end(groupId));
-                            this.modifier = this.modifier.withClickEvent(null);
+                    } else if (isFormat(format) && format != ChatFormatting.RESET) {
+                        switch (format) {
+                        case BOLD:
+                            this.modifier = this.modifier.withBold(Boolean.TRUE);
+                            break;
+                        case ITALIC:
+                            this.modifier = this.modifier.withItalic(Boolean.TRUE);
+                            break;
+                        case STRIKETHROUGH:
+                            this.modifier = this.modifier.withStrikethrough(Boolean.TRUE);
+                            break;
+                        case UNDERLINE:
+                            this.modifier = this.modifier.withUnderlined(Boolean.TRUE);
+                            break;
+                        case OBFUSCATED:
+                            this.modifier = this.modifier.withObfuscated(Boolean.TRUE);
+                            break;
+                        default:
+                            throw new AssertionError("Unexpected message format");
                         }
-                        break;
-                    case 3:
-                        if (needsAdd) {
-                            this.appendNewComponent(index);
+                    } else { // Color resets formatting
+                        Style previous = modifier;
+                        modifier = (!hasReset ? RESET : EMPTY).withColor(format);
+                        hasReset = true;
+                        if (previous.isBold()) {
+                            modifier = modifier.withBold(false);
                         }
-                        this.currentChatComponent = null;
-                        break;
+                        if (previous.isItalic()) {
+                            modifier = modifier.withItalic(false);
+                        }
+                        if (previous.isObfuscated()) {
+                            modifier = modifier.withObfuscated(false);
+                        }
+                        if (previous.isStrikethrough()) {
+                            modifier = modifier.withStrikethrough(false);
+                        }
+                        if (previous.isUnderlined()) {
+                            modifier = modifier.withUnderlined(false);
+                        }
+                    }
+                    needsAdd = true;
+                    break;
+                case 2:
+                    if (plain) {
+                        this.appendNewComponent(matcher.end(groupId));
+                    } else {
+                        if (!(match.startsWith("http://") || match.startsWith("https://"))) {
+                            match = "http://" + match;
+                        }
+                        ExtraCodecs.UNTRUSTED_URI.parse(JavaOps.INSTANCE, match).ifSuccess(uri -> {
+                            this.modifier = this.modifier.withClickEvent(new ClickEvent.OpenUrl(uri));
+                        });
+                        this.appendNewComponent(matcher.end(groupId));
+                        this.modifier = this.modifier.withClickEvent(null);
+                    }
+                    break;
+                case 3:
+                    if (needsAdd) {
+                        this.appendNewComponent(index);
+                    }
+                    this.currentChatComponent = null;
+                    break;
                 }
                 this.currentIndex = matcher.end(groupId);
             }
@@ -321,8 +321,9 @@ public final class CraftChatMessage {
             TextColor color = modi.getColor();
             if (c.getContents() != PlainTextContents.EMPTY || color != null) {
                 if (color != null) {
-                    if (((TextColorBridge)(Object)color).cardboard$getFormat() != null) {
-                        out.append(((TextColorBridge)(Object)color).cardboard$getFormat());
+                    final ChatFormatting format = toLegacyFormat(color);
+                    if (format != null) {
+                        out.append(format);
                     } else {
                         out.append(ChatColor.COLOR_CHAR).append("x");
                         for (char magic : color.serialize().substring(1).toCharArray()) {
@@ -380,4 +381,35 @@ public final class CraftChatMessage {
 
     private CraftChatMessage() {
     }
+    
+    public static ChatFormatting toLegacyFormat(final TextColor color) {
+        // rgb values of the named text colors mapped to the legacy chat formatting enum
+        return switch (color.getValue()) {
+            case 0 -> ChatFormatting.BLACK;
+            case 170 -> ChatFormatting.DARK_BLUE;
+            case 43520 -> ChatFormatting.DARK_GREEN;
+            case 43690 -> ChatFormatting.DARK_AQUA;
+            case 11141120 -> ChatFormatting.DARK_RED;
+            case 11141290 -> ChatFormatting.DARK_PURPLE;
+            case 16755200 -> ChatFormatting.GOLD;
+            case 11184810 -> ChatFormatting.GRAY;
+            case 5592405 -> ChatFormatting.DARK_GRAY;
+            case 5592575 -> ChatFormatting.BLUE;
+            case 5635925 -> ChatFormatting.GREEN;
+            case 5636095 -> ChatFormatting.AQUA;
+            case 16733525 -> ChatFormatting.RED;
+            case 16733695 -> ChatFormatting.LIGHT_PURPLE;
+            case 16777045 -> ChatFormatting.YELLOW;
+            case 16777215 -> ChatFormatting.WHITE;
+            default -> null;
+        };
+    }
+    
+    private static boolean isFormat(final ChatFormatting formatting) {
+        return switch (formatting) {
+            case OBFUSCATED, BOLD, STRIKETHROUGH, UNDERLINE, ITALIC -> true;
+            default -> false;
+        };
+    }
+    
 }

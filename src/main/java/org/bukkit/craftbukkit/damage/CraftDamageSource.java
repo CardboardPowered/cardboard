@@ -1,6 +1,8 @@
 package org.bukkit.craftbukkit.damage;
 
 import java.util.Objects;
+
+import net.kyori.adventure.pointer.Pointers;
 import net.minecraft.Optionull;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Location;
@@ -10,6 +12,7 @@ import org.bukkit.craftbukkit.util.CraftLocation;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
+import org.jetbrains.annotations.NotNull;
 
 public class CraftDamageSource implements DamageSource {
 
@@ -115,4 +118,20 @@ public class CraftDamageSource implements DamageSource {
 
         return new CraftDamageSource(new net.minecraft.world.damagesource.DamageSource(holderDamageType, nmsDirectEntity, nmsCausingEntity, sourcePos));
     }
+    
+    private net.kyori.adventure.pointer.Pointers damageContext;
+
+    @Override
+    public Pointers getDamageContext() {
+    	if (null == damageContext) {
+    		return Pointers.empty();
+    	}
+        return damageContext;
+    }
+    
+
+    public void cardboard$setDamagePointers(net.kyori.adventure.pointer.Pointers damageContext) {
+        this.damageContext = damageContext;
+    }
+    
 }

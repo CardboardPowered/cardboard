@@ -6,7 +6,7 @@ import com.google.common.collect.Iterables;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import com.mojang.authlib.yggdrasil.ProfileResult;
+import com.mojang.authlib.services.ProfileResult;
 import com.mojang.datafixers.util.Either;
 
 import io.papermc.paper.profile.MutablePropertyMap;
@@ -303,28 +303,24 @@ public class CraftPlayerProfile implements PlayerProfile, SharedPlayerProfile {
     */
 
     public boolean complete(boolean textures, boolean onlineMode) {
-        if (!this.isComplete() || textures && !this.hasTextures()) {
-           MinecraftServer server = CraftServer.server;// MinecraftServer.getServer();
-           boolean isCompleteFromCache = this.completeFromCache(true, onlineMode);
-           if (onlineMode && (!isCompleteFromCache || textures && !this.hasTextures())) {
-              ProfileResult result = server.services().sessionService().fetchProfile(this.profile.id(), true);
-              if (result != null && result.profile() != null) {
-                 copyProfileProperties(result.profile(), this.profile, true);
-              }
-
-              if (this.isComplete()) {
-                 GameProfile copy = new GameProfile(this.profile.id(), this.profile.name(), new PropertyMap(this.profile.properties()));
-                 // TODO 1.21.9
-                 // server.getApiServices().paper().filledProfileCache().add(copy);
-                 CraftServer.INSTANCE.getPaperFilledProfileCache().add(copy);
-              }
-           }
-
-           return this.isComplete() && (!onlineMode || !textures || this.hasTextures());
-        } else {
-           return true;
+        if (this.isComplete() && (!textures || hasTextures())) { // Don't do lookup if we already have everything
+            return true;
         }
-     }
+
+        MinecraftServer server = CraftServer.server;
+        boolean isCompleteFromCache = this.completeFromCache(true, onlineMode);
+        if (onlineMode && (!isCompleteFromCache || (textures && !hasTextures()))) {
+            ProfileResult result = server.services().sessionService().fetchProfile(this.profile.id(), true);
+            if (result != null && result.profile() != null) {
+                copyProfileProperties(result.profile(), this.profile, true);
+            }
+            if (this.isComplete()) {
+                GameProfile copy = new GameProfile(this.profile.id(), this.profile.name(), new PropertyMap(this.profile.properties())); // Guard mutating profiles in the cache
+                CraftServer.INSTANCE.getPaperFilledProfileCache().add(copy);
+            }
+        }
+        return this.isComplete() && (!onlineMode || !textures || hasTextures());
+    }
 
     private boolean isProfileComplete() {
         return profile.id() != null && StringUtils.isNotBlank(profile.name());

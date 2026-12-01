@@ -49,8 +49,8 @@ configurations.all {
 }
 
 // Paper-API
-def PAPER_VER_A = "26.1.2.build.69-stable" // "1.21.11-R0.1-SNAPSHOT"
-def PAPER_VER_B = "26.1.2.build.69-stable" // "1.21.11-R0.1-20260511.115010-91" // "1.21.11-R0.1-20260120.191825-59"
+def PAPER_VER_A = "26.3.build.256-stable" // "26.1.2.build.69-stable" // "1.21.11-R0.1-SNAPSHOT"
+def PAPER_VER_B = "26.3.build.256-stable" // "26.1.2.build.69-stable" // "1.21.11-R0.1-20260511.115010-91" // "1.21.11-R0.1-20260120.191825-59"
 
 def PAPER_API_VER = "io.papermc.paper:paper-api:" + PAPER_VER_B
 
@@ -235,8 +235,8 @@ shadowJar {
 modrinth {
     token = System.getenv("MODRINTH") // This is the default. Remember to have the MODRINTH_TOKEN environment variable set or else this will fail, or set it to whatever you want - just make sure it stays private!
     projectId = "MLYQ9VGP"
-    versionNumber = "26.1-" + System.env.BUILD_NUMBER
-    versionType = "beta"
+    versionNumber = "26.3-" + System.env.BUILD_NUMBER
+    versionType = "alpha"
     uploadFile = jar
     gameVersions = [project.minecraft_version]
     loaders = ["fabric"]

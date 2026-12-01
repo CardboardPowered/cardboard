@@ -3,6 +3,7 @@ package io.papermc.paper.datacomponent.item.consumable;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Lists;
 import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.TeleportRandomly;
 import io.papermc.paper.registry.set.PaperRegistrySets;
 import io.papermc.paper.registry.set.RegistryKeySet;
 import java.util.ArrayList;
@@ -54,11 +55,22 @@ public class ConsumableTypesBridgeImpl implements ConsumableTypesBridge {
         );
     }
 
-    @Override
+    /**
+     * @deprecated Replaced by {@link #teleportRandomlyEffect(float, boolean)} in 26.3+.
+     */
+    @Deprecated
     public ConsumeEffect.TeleportRandomly teleportRandomlyEffect(final float diameter) {
         Preconditions.checkArgument(diameter > 0, "diameter must be positive, was %s", diameter);
         return new PaperTeleportRandomly(
-            new net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect(diameter)
+            new net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect(diameter, false)
         );
     }
+
+	@Override
+	public TeleportRandomly teleportRandomlyEffect(float diameter, boolean directionalParticles) {
+		Preconditions.checkArgument(diameter > 0, "diameter must be positive, was %s", diameter);
+		return new PaperTeleportRandomly(
+	            new net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect(diameter, directionalParticles)
+	    );
+	}
 }

@@ -161,29 +161,30 @@ public record PaperWorldLoader(MinecraftServer server, String levelId) {
         	this.server.cardboard$prepareLevel(serverLevel);
         }
     }
-
+    
     private void loadInitialWorld(final LevelStem stem, final boolean hasWorldData) {
         final WorldLoadingInfoAndData loading = this.getWorldInfoAndData(stem);
         if (loading == null) {
             return;
         }
 
-        final WorldGenSettings worldGenSettings = !hasWorldData
+        final boolean isOverworldLevel = loading.info().dimensionKey() == Level.OVERWORLD;
+
+        final WorldGenSettings worldGenSettings = isOverworldLevel || !hasWorldData
             ? this.server.getWorldGenSettings()
             : loadWorldGenSettings(
             this.server.storageSource,
-            ((MinecraftServerBridge)this.server).cardboard$worldLoaderContext().datapackWorldgen(),
+            ((MinecraftServerBridge)this.server).cardboard$worldLoaderContext().datapackWorldRegistries(),
             loading.info().dimensionKey()
         );
         final var worldDataAndGenSettings = new LevelDataAndDimensions.WorldDataAndGenSettings(this.server.getWorldData(), worldGenSettings);
 
-        if (loading.info().dimensionKey() == Level.OVERWORLD) {
+        if (isOverworldLevel) {
             final var primaryLevelData = ((PrimaryLevelData) this.server.getWorldData());
             ((PrimaryLevelDataBridge)primaryLevelData).checkName(loading.data().bukkitName());
             primaryLevelData.setModdedInfo(this.server.getServerModName(), this.server.getModdedStatus().shouldReportAsModified());
         }
 
-        // TODO: add forceUpgrade
         /*
         if (this.server.options.has("forceUpgrade")) {
             Main.forceUpgrade(this.server.storageSource, DataFixers.getDataFixer(), this.server.options.has("eraseCache"), () -> true, this.server.registryAccess(), this.server.options.has("recreateRegionFiles"));

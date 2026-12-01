@@ -1,17 +1,3 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  com.google.common.collect.BiMap
- *  com.google.common.collect.HashBiMap
- *  io.papermc.paper.world.damagesource.CombatEntry
- *  io.papermc.paper.world.damagesource.CombatTracker
- *  io.papermc.paper.world.damagesource.FallLocationType
- *  net.kyori.adventure.text.Component
- *  org.bukkit.entity.LivingEntity
- *  org.jspecify.annotations.NullMarked
- *  org.jspecify.annotations.Nullable
- */
 package io.papermc.paper.world.damagesource;
 
 import com.google.common.collect.BiMap;
@@ -112,5 +98,10 @@ public record PaperCombatTrackerWrapper(net.minecraft.world.damagesource.CombatT
         }
         return fallLocationType;
     }
+
+	@Override
+	public int getLastDamageTime() {
+		return this.handle.mob.tickCount - this.handle.lastDamageTime;
+	}
 
 }

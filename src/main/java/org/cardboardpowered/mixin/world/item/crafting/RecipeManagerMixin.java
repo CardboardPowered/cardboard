@@ -81,8 +81,14 @@ public abstract class RecipeManagerMixin implements RecipeManagerBridge {
 
     @Override
     public void cardboard$clearRecipes() {
-        this.recipes = RecipeMap.create(java.util.Collections.emptyList());
+    	this.recipes = cb$RecipeMap_createEmpty();
+        // this.recipes = RecipeMap.create(java.util.Collections.emptyList());
         this.cardboard$finalizeRecipeLoading();
+    }
+    
+    
+    private RecipeMap cb$RecipeMap_createEmpty() {
+          return new RecipeMap(com.google.common.collect.LinkedHashMultimap.create(), com.google.common.collect.Maps.newLinkedHashMap());
     }
     // CraftBukkit end
 }

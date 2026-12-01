@@ -6,6 +6,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.phys.Vec3;
 import org.cardboardpowered.bridge.world.level.block.entity.SignBlockEntityBridge;
 
@@ -21,7 +22,10 @@ public class SignBlockEntityMixin implements SignBlockEntityBridge {
     @Override
     public Component[] getTextBF() {
     	SignBlockEntity e = (SignBlockEntity)(Object)this;
-    	return e.getFrontText().getMessages(false);
+    	
+    	// TODO: No use .toArray
+    	
+    	return e.getText(SignTextSlot.FRONT).getMessages(false).toArray(new Component[0]);
     	
         //return texts;
     }

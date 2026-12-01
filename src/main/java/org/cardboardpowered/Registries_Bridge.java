@@ -12,6 +12,9 @@ import io.papermc.paper.registry.data.util.Conversions;
 
 public class Registries_Bridge {
 
+    public static final Conversions BUILT_IN_CONVERSIONS = new Conversions(new RegistryOps.HolderLookupAdapter(RegistryLayer.STATIC_ACCESS));
+	
+    /*
     public static final Conversions BUILT_IN_CONVERSIONS = new Conversions(new RegistryOps.RegistryInfoLookup(){
 
         public <T> Optional<RegistryOps.RegistryInfo<T>> lookup(ResourceKey<? extends Registry<? extends T>> registryRef) {
@@ -19,5 +22,6 @@ public class Registries_Bridge {
             return Optional.of(new RegistryOps.RegistryInfo<T>(registry, registry, Lifecycle.experimental()));
         }
     });
+    */
 	
 }

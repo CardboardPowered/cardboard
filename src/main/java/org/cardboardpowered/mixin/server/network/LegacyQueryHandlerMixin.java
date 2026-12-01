@@ -41,7 +41,7 @@ public class LegacyQueryHandlerMixin {
             MinecraftServer minecraftserver = CraftServer.server;
             int i = bytebuf.readableBytes();
             String s;
-            org.bukkit.event.server.ServerListPingEvent event = CraftEventFactory.callServerListPingEvent(CraftServer.INSTANCE, inetsocketaddress.getAddress(), minecraftserver.getMotd(), minecraftserver.getPlayerCount(), minecraftserver.getMaxPlayers()); // CraftBukkit
+            org.bukkit.event.server.ServerListPingEvent event = CraftEventFactory.callServerListPingEvent(CraftServer.INSTANCE, inetsocketaddress, minecraftserver.getMotd(), minecraftserver.getPlayerCount(), minecraftserver.getMaxPlayers()); // CraftBukkit
 
             switch (i) {
                 case 0:

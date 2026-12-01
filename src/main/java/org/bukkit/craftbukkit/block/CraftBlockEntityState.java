@@ -68,6 +68,36 @@ public abstract class CraftBlockEntityState<T extends BlockEntity> extends Craft
         }
         // Paper end - Show blockstate location if we failed to read it
     }
+    
+    public CraftBlockEntityState(World world, T blockEntity, boolean useSnapshot) {
+        super(world, blockEntity.getBlockPos(), blockEntity.getBlockState());
+
+        this.blockEntity = blockEntity;
+
+        try { // Paper - Show blockstate location if we failed to read it
+        // Paper start
+        this.snapshotDisabled = !useSnapshot;
+        if (!useSnapshot) {
+            this.snapshot = this.blockEntity;
+        } else {
+            this.snapshot = this.createSnapshot(blockEntity);
+        }
+        // copy block entity data:
+        if (this.snapshot != null) {
+            this.load(this.snapshot);
+        }
+        // Paper end
+        // Paper start - Show blockstate location if we failed to read it
+        } catch (Throwable thr) {
+            throw new RuntimeException(
+                world == null
+                    ? "Failed to read non-placed BlockState"
+                    : "Failed to read BlockState at: world: " + world.key().asString() + " location: (" + this.getX() + ", " + this.getY() + ", " + this.getZ() + ")",
+                thr
+            );
+        }
+        // Paper end - Show blockstate location if we failed to read it
+    }
 
     protected CraftBlockEntityState(CraftBlockEntityState<T> state, Location location) {
         super(state, location);

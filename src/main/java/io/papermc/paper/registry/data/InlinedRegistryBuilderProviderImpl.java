@@ -1,48 +1,38 @@
 package io.papermc.paper.registry.data;
 
-import com.google.common.base.Preconditions;
-import io.papermc.paper.registry.PaperRegistries;
-import io.papermc.paper.registry.PaperRegistryBuilder;
-import io.papermc.paper.registry.PaperRegistryBuilderFactory;
 import io.papermc.paper.registry.RegistryBuilderFactory;
-import io.papermc.paper.registry.data.dialog.DialogRegistryEntry.Builder;
 import io.papermc.paper.registry.data.util.Conversions;
-import io.papermc.paper.registry.entry.RegistryEntryMeta;
 import java.util.function.Consumer;
-import org.bukkit.Art;
-import org.bukkit.Keyed;
 import org.bukkit.MusicInstrument;
-import org.bukkit.craftbukkit.CraftRegistry;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.RegistryKey;
+import io.papermc.paper.registry.data.dialog.DialogRegistryEntry;
+import org.bukkit.inventory.meta.trim.TrimMaterial;
+import org.bukkit.inventory.meta.trim.TrimPattern;
 
 @SuppressWarnings("BoundedWildcard")
 public final class InlinedRegistryBuilderProviderImpl implements InlinedRegistryBuilderProvider {
 
-	/*
-    private static <M, A extends Keyed, B extends PaperRegistryBuilder<M, A>> A create(final RegistryKey<? extends Registry<M>> registryKey, final Consumer<PaperRegistryBuilderFactory<M, A, B>> value) {
-        final RegistryEntryMeta.Buildable<M, A, B> buildableMeta = PaperRegistries.getBuildableMeta(registryKey);
-        Preconditions.checkArgument(buildableMeta.registryTypeMapper().supportsDirectHolders(), "Registry type mapper must support direct holders");
-        final PaperRegistryBuilderFactory<M, A, B> builderFactory = new PaperRegistryBuilderFactory<>(Conversions.global(), buildableMeta.builderFiller(), CraftRegistry.getMinecraftRegistry(buildableMeta.mcKey())::get);
-        value.accept(builderFactory);
-        return buildableMeta.registryTypeMapper().createBukkit(RegistryEntry.of(builderFactory.requireBuilder().build()));
+
+    @Override
+    public MusicInstrument createInstrument(final Consumer<RegistryBuilderFactory<MusicInstrument, ? extends InstrumentRegistryEntry.Builder>> value) {
+        return Conversions.global().createApiInstanceFromBuilder(RegistryKey.INSTRUMENT, value);
     }
 
-    // @Override
-    public Art createPaintingVariant(final Consumer<RegistryBuilderFactory<Art, ? extends PaintingVariantRegistryEntry.Builder>> value) {
-        return create(RegistryKeys.PAINTING_VARIANT, value::accept);
-    }
-    
-    */
-    
-    
-    public MusicInstrument createInstrument(Consumer<RegistryBuilderFactory<MusicInstrument, ? extends InstrumentRegistryEntry.Builder>> value) {
-        return (MusicInstrument)Conversions.global().createApiInstanceFromBuilder(io.papermc.paper.registry.RegistryKey.INSTRUMENT, value);
+    @Override
+    public Dialog createDialog(final Consumer<RegistryBuilderFactory<Dialog, ? extends DialogRegistryEntry.Builder>> value) {
+        return Conversions.global().createApiInstanceFromBuilder(RegistryKey.DIALOG, value);
     }
 
-	@Override
-	public io.papermc.paper.dialog.Dialog createDialog(
-			Consumer<RegistryBuilderFactory<io.papermc.paper.dialog.Dialog, ? extends Builder>> value) {
-		return Conversions.global().createApiInstanceFromBuilder(io.papermc.paper.registry.RegistryKey.DIALOG, value);
-	}
+    @Override
+    public TrimMaterial createTrimMaterial(final Consumer<RegistryBuilderFactory<TrimMaterial, ? extends TrimMaterialRegistryEntry.Builder>> value) {
+        return Conversions.global().createApiInstanceFromBuilder(RegistryKey.TRIM_MATERIAL, value);
+    }
+
+    @Override
+    public TrimPattern createTrimPattern(final Consumer<RegistryBuilderFactory<TrimPattern, ? extends TrimPatternRegistryEntry.Builder>> value) {
+        return Conversions.global().createApiInstanceFromBuilder(RegistryKey.TRIM_PATTERN, value);
+    }
 
     
 }

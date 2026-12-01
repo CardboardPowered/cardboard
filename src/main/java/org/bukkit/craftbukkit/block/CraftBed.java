@@ -1,16 +1,23 @@
 package org.bukkit.craftbukkit.block;
 
-import net.minecraft.world.level.block.entity.BedBlockEntity;
+// import net.minecraft.world.level.block.entity.BedBlockEntity;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Bed;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.jetbrains.annotations.NotNull;
 
-public class CraftBed extends CraftBlockEntityState<BedBlockEntity> implements Bed {
+// public class CraftBed extends CraftBlockEntityState<BedBlockEntity> implements Bed {
 
+public class CraftBed extends CraftBlockState implements Bed {
+
+
+	/*
     public CraftBed(World world, BedBlockEntity blockEntity) {
         super(world, blockEntity);
     }
+    */
 
     protected CraftBed(CraftBed state, Location location) {
         super(state, location);
@@ -53,4 +60,15 @@ public class CraftBed extends CraftBlockEntityState<BedBlockEntity> implements B
     public CraftBed copy(Location location) {
         return new CraftBed(this, location);
     }
+
+	@Override
+	public PersistentDataContainer getPersistentDataContainer() {
+		// Paper: Unsupported in 26.2+
+		return null;
+	}
+
+	@Override
+	public boolean isSnapshot() {
+		return false;
+	}
 }

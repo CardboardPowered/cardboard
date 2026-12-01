@@ -17,7 +17,7 @@ import com.google.common.base.Preconditions;
 public abstract class ReadablePlayerCookieConnectionImpl implements ReadablePlayerCookieConnection {
 
     private final Map<Identifier, CookieFuture> requestedCookies = new ConcurrentHashMap<Identifier, CookieFuture>();
-    private final Connection connection;
+    protected final Connection connection;
 
     public ReadablePlayerCookieConnectionImpl(Connection connection) {
         this.connection = connection;

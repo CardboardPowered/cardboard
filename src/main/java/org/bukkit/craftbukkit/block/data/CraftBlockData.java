@@ -28,8 +28,10 @@ import net.minecraft.world.level.block.state.StateHolder;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.bukkit.Color;
+import org.bukkit.Instrument;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.SoundGroup;
@@ -515,7 +517,7 @@ public class CraftBlockData implements BlockData {
         register(net.minecraft.world.level.block.PressurePlateBlock.class, org.bukkit.craftbukkit.block.impl.CraftPressurePlate::new);
         register(net.minecraft.world.level.block.RailBlock.class, org.bukkit.craftbukkit.block.impl.CraftRail::new);
         register(net.minecraft.world.level.block.RedStoneOreBlock.class, org.bukkit.craftbukkit.block.impl.CraftRedStoneOre::new);
-        register(net.minecraft.world.level.block.RedStoneWireBlock.class, org.bukkit.craftbukkit.block.impl.CraftRedStoneWire::new);
+        register(net.minecraft.world.level.block.RedstoneWireBlock.class, org.bukkit.craftbukkit.block.impl.CraftRedStoneWire::new);
         register(net.minecraft.world.level.block.RedstoneLampBlock.class, org.bukkit.craftbukkit.block.impl.CraftRedstoneLamp::new);
         register(net.minecraft.world.level.block.RedstoneTorchBlock.class, org.bukkit.craftbukkit.block.impl.CraftRedstoneTorch::new);
         register(net.minecraft.world.level.block.RedstoneWallTorchBlock.class, org.bukkit.craftbukkit.block.impl.CraftRedstoneWallTorch::new);
@@ -890,4 +892,15 @@ public class CraftBlockData implements BlockData {
     public boolean isReplaceable() {
         return this.state.canBeReplaced();
     }
+    
+    public static <B extends Enum<B>> B fromVanilla(Enum<?> internal, Class<B> bukkit) {
+        final Object rawValue;
+        if (internal instanceof Direction direction) {
+            rawValue = CraftBlock.notchToBlockFace(direction);
+        } else {
+            rawValue = ENUM_VALUES.get(bukkit)[internal.ordinal()];
+        }
+        return bukkit.cast(rawValue);
+    }
+
 }

@@ -73,6 +73,7 @@ import org.bukkit.entity.minecart.SpawnerMinecart;
 import org.bukkit.entity.minecart.StorageMinecart;
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.weather.WeatherChangeEvent;
+import org.bukkit.event.world.ClockTimeSkipEvent;
 import org.bukkit.event.world.SpawnChangeEvent;
 import org.bukkit.event.world.TimeSkipEvent;
 import org.bukkit.generator.BiomeProvider;
@@ -120,6 +121,9 @@ import io.papermc.paper.raytracing.PositionedRayTraceConfigurationBuilder;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import io.papermc.paper.world.MoonPhase;
+import io.papermc.paper.world.PaperWorldClock;
+import io.papermc.paper.world.WorldClock;
+import io.papermc.paper.world.chunk.ChunkGenerationState;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import me.isaiah.common.cmixin.IMixinWorld;
 import net.kyori.adventure.util.TriState;
@@ -128,6 +132,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -163,7 +168,7 @@ import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap.Types;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.PrimaryLevelData;
@@ -172,6 +177,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.*;
+import org.bukkit.Particle.RandomizationType;
 import org.cardboardpowered.ChunkTicketBridge;
 import org.cardboardpowered.bridge.world.level.chunk.LevelChunkBridge;
 
@@ -393,7 +399,6 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 	@Override
 	public boolean generateTree(Location loc, TreeType arg1, BlockChangeDelegate arg2) {
 		BlockPos pos = new BlockPos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-		ConfiguredFeature gen = null;
         /*switch (arg1) {
             case ACACIA:
                 gen = ConfiguredFeatures.ACACIA;
@@ -1466,7 +1471,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 		// to do : per world diff
 		this.getHandle().getServer().setDifficulty(mc, true);
 	}
+	
+    @Override
+    public void setFullTime(long time) {
+        final Holder<net.minecraft.world.clock.WorldClock> clock = this.world.dimensionType().defaultClock()
+            .orElseThrow(() -> new IllegalArgumentException("Cannot set time in world without world clock"));
+        this.setFullTime(clock, time);
+    }
 
+    /*
 	@Override
     public void setFullTime(long time) {
         if (this.world.dimensionType().defaultClock().isEmpty()) {
@@ -1483,6 +1496,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
         // Updates the clock for all players
         this.world.clockManager().setTotalTicks(this.world.dimensionType().defaultClock().get(), currentClockTime + event.getSkipAmount());
     }
+    */
 	
 	/*
 	@Override
@@ -1686,7 +1700,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 
 		if(Boat.class.isAssignableFrom(clazz)) {
 			// entity = new BoatEntity(nms, x, y, z);
-			entity = net.minecraft.world.entity.EntityType.OAK_BOAT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+			entity = net.minecraft.world.entity.EntityTypes.OAK_BOAT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			entity.setPos(x, y, z);
 			entity.snapTo(x, y, z, yaw, pitch);
 		} else if(FallingBlock.class.isAssignableFrom(clazz)) {
@@ -1694,28 +1708,28 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 			// entity = new FallingBlockEntity(nms, x, y, z, nms.getBlockState(new BlockPos(x, y, z)));
 		} else if(Projectile.class.isAssignableFrom(clazz)) {
 			if(Snowball.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.SNOWBALL.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.SNOWBALL.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				entity.setPos(x, y, z);
 			} else if(Egg.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.EGG.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.EGG.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				entity.setPos(x, y, z);
 			} else if(AbstractArrow.class.isAssignableFrom(clazz)) {
 				if(TippedArrow.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.ARROW.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.ARROW.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 					// TODO set type
 				} else if(SpectralArrow.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.SPECTRAL_ARROW.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.SPECTRAL_ARROW.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(Trident.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.TRIDENT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.TRIDENT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else {
-					entity = net.minecraft.world.entity.EntityType.ARROW.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.ARROW.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 				entity.snapTo(x, y, z, 0, 0);
 			} else if(ThrownExpBottle.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.EXPERIENCE_BOTTLE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.EXPERIENCE_BOTTLE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				entity.snapTo(x, y, z, 0, 0);
 			} else if(EnderPearl.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.ENDER_PEARL.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.ENDER_PEARL.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				entity.snapTo(x, y, z, 0, 0);
 			} else if(ThrownPotion.class.isAssignableFrom(clazz)) {
 				/*
@@ -1731,220 +1745,220 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 			} else if(Fireball.class.isAssignableFrom(clazz)) {
 				// TODO Fireball
 			} else if(ShulkerBullet.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.SHULKER_BULLET.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.SHULKER_BULLET.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				entity.snapTo(x, y, z, yaw, pitch);
 			} else if(LlamaSpit.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.LLAMA_SPIT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.LLAMA_SPIT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				entity.snapTo(x, y, z, yaw, pitch);
 			} else if(Firework.class.isAssignableFrom(clazz)) {
 				entity = new FireworkRocketEntity(world, x, y, z, net.minecraft.world.item.ItemStack.EMPTY);
 			}
 		} else if(Minecart.class.isAssignableFrom(clazz)) {
 			if(PoweredMinecart.class.isAssignableFrom(clazz)) {
-				entity = new MinecartFurnace(net.minecraft.world.entity.EntityType.FURNACE_MINECART, world);
+				entity = new MinecartFurnace(net.minecraft.world.entity.EntityTypes.FURNACE_MINECART, world);
 				entity.setPos(x, y, z);
 			} else if(StorageMinecart.class.isAssignableFrom(clazz)) {
-				entity = new MinecartChest(net.minecraft.world.entity.EntityType.CHEST_MINECART, world);
+				entity = new MinecartChest(net.minecraft.world.entity.EntityTypes.CHEST_MINECART, world);
 				entity.setPos(x, y, z);
 			} else if(ExplosiveMinecart.class.isAssignableFrom(clazz)) {
-				entity = new MinecartTNT(net.minecraft.world.entity.EntityType.TNT_MINECART, world);
+				entity = new MinecartTNT(net.minecraft.world.entity.EntityTypes.TNT_MINECART, world);
 				entity.setPos(x, y, z);
 			} else if(HopperMinecart.class.isAssignableFrom(clazz)) {
-				entity = new MinecartHopper(net.minecraft.world.entity.EntityType.HOPPER_MINECART, world);
+				entity = new MinecartHopper(net.minecraft.world.entity.EntityTypes.HOPPER_MINECART, world);
 				entity.setPos(x, y, z);
 				
 			} else if(SpawnerMinecart.class.isAssignableFrom(clazz)) {
 				// entity = new SpawnerMinecartEntity(nms, x, y, z);
-				entity = new MinecartSpawner(net.minecraft.world.entity.EntityType.SPAWNER_MINECART, world);
+				entity = new MinecartSpawner(net.minecraft.world.entity.EntityTypes.SPAWNER_MINECART, world);
 				entity.setPos(x, y, z);
 				
 			} else if(CommandMinecart.class.isAssignableFrom(clazz)) {
-				entity = new MinecartCommandBlock(net.minecraft.world.entity.EntityType.COMMAND_BLOCK_MINECART, world);
+				entity = new MinecartCommandBlock(net.minecraft.world.entity.EntityTypes.COMMAND_BLOCK_MINECART, world);
 				entity.setPos(x, y, z);
 			} else {
-				entity = new net.minecraft.world.entity.vehicle.minecart.Minecart(net.minecraft.world.entity.EntityType.MINECART, world);
+				entity = new net.minecraft.world.entity.vehicle.minecart.Minecart(net.minecraft.world.entity.EntityTypes.MINECART, world);
 				entity.setPos(x, y, z);
 			}
 		} else if(EnderSignal.class.isAssignableFrom(clazz)) {
 			// TODO EnderSignal
 		} else if(EnderCrystal.class.isAssignableFrom(clazz)) {
-			entity = net.minecraft.world.entity.EntityType.END_CRYSTAL.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+			entity = net.minecraft.world.entity.EntityTypes.END_CRYSTAL.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			entity.snapTo(x, y, z, 0, 0);
 		} else if(LivingEntity.class.isAssignableFrom(clazz)) {
 			if(Chicken.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.CHICKEN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.CHICKEN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Cow.class.isAssignableFrom(clazz)) {
 				if(MushroomCow.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.MOOSHROOM.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.MOOSHROOM.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else {
-					entity = net.minecraft.world.entity.EntityType.COW.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.COW.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Golem.class.isAssignableFrom(clazz)) {
 				if(Snowman.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.SNOW_GOLEM.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.SNOW_GOLEM.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(IronGolem.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(Shulker.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.SHULKER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.SHULKER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Creeper.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.CREEPER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.CREEPER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Ghast.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.GHAST.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.GHAST.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Pig.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.PIG.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.PIG.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Player.class.isAssignableFrom(clazz)) {
 				// need a net server handler for this one
 			} else if(Sheep.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.SHEEP.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.SHEEP.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(AbstractHorse.class.isAssignableFrom(clazz)) {
 				if(ChestedHorse.class.isAssignableFrom(clazz)) {
 					if(Donkey.class.isAssignableFrom(clazz)) {
-						entity = net.minecraft.world.entity.EntityType.DONKEY.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+						entity = net.minecraft.world.entity.EntityTypes.DONKEY.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 					} else if(Mule.class.isAssignableFrom(clazz)) {
-						entity = net.minecraft.world.entity.EntityType.MULE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+						entity = net.minecraft.world.entity.EntityTypes.MULE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 					} else if(Llama.class.isAssignableFrom(clazz)) {
 						entity = TraderLlama.class.isAssignableFrom(clazz) ?
-								net.minecraft.world.entity.EntityType.TRADER_LLAMA.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND)
-								: net.minecraft.world.entity.EntityType.LLAMA.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+								net.minecraft.world.entity.EntityTypes.TRADER_LLAMA.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND)
+								: net.minecraft.world.entity.EntityTypes.LLAMA.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 					}
 				} else if(SkeletonHorse.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.SKELETON_HORSE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.SKELETON_HORSE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(ZombieHorse.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.ZOMBIE_HORSE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-				} else entity = net.minecraft.world.entity.EntityType.HORSE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.ZOMBIE_HORSE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				} else entity = net.minecraft.world.entity.EntityTypes.HORSE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Skeleton.class.isAssignableFrom(clazz)) {
 				if(Stray.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.STRAY.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.STRAY.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(WitherSkeleton.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.WITHER_SKELETON.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.WITHER_SKELETON.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else {
-					entity = net.minecraft.world.entity.EntityType.SKELETON.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.SKELETON.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Slime.class.isAssignableFrom(clazz)) {
 				if(MagmaCube.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.MAGMA_CUBE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.MAGMA_CUBE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else {
-					entity = net.minecraft.world.entity.EntityType.SLIME.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.SLIME.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Spider.class.isAssignableFrom(clazz)) {
 				if(CaveSpider.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.CAVE_SPIDER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.CAVE_SPIDER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else {
-					entity = net.minecraft.world.entity.EntityType.SPIDER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.SPIDER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Squid.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.SQUID.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.SQUID.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Tameable.class.isAssignableFrom(clazz)) {
 				if(Wolf.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.WOLF.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.WOLF.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(Parrot.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.PARROT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.PARROT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(Cat.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.CAT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.CAT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(PigZombie.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.ZOMBIFIED_PIGLIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.ZOMBIFIED_PIGLIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Zombie.class.isAssignableFrom(clazz)) {
 				if(Husk.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.HUSK.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.HUSK.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(ZombieVillager.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.ZOMBIE_VILLAGER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.ZOMBIE_VILLAGER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(Drowned.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.DROWNED.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.DROWNED.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else {
 					entity = new net.minecraft.world.entity.monster.zombie.Zombie(world);
 				}
 			} else if(Giant.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.GIANT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.GIANT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Silverfish.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.SILVERFISH.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.SILVERFISH.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Enderman.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.ENDERMAN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.ENDERMAN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Blaze.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.BLAZE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.BLAZE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(AbstractVillager.class.isAssignableFrom(clazz)) {
 				if(Villager.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.VILLAGER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.VILLAGER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(WanderingTrader.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.WANDERING_TRADER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.WANDERING_TRADER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Witch.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.WITCH.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.WITCH.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Wither.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.WITHER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.WITHER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(ComplexLivingEntity.class.isAssignableFrom(clazz)) {
 				if(EnderDragon.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.ENDER_DRAGON.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.ENDER_DRAGON.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Ambient.class.isAssignableFrom(clazz)) {
 				if(Bat.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.BAT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.BAT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Rabbit.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.RABBIT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.RABBIT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Endermite.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.ENDERMITE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.ENDERMITE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Guardian.class.isAssignableFrom(clazz)) {
 				if(ElderGuardian.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.ELDER_GUARDIAN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.ELDER_GUARDIAN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else {
-					entity = net.minecraft.world.entity.EntityType.GUARDIAN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.GUARDIAN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(ArmorStand.class.isAssignableFrom(clazz)) {
 				entity = new net.minecraft.world.entity.decoration.ArmorStand(world, x, y, z);
 			} else if(PolarBear.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.POLAR_BEAR.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.POLAR_BEAR.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Vex.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.VEX.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.VEX.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Illager.class.isAssignableFrom(clazz)) {
 				if(Spellcaster.class.isAssignableFrom(clazz)) {
 					if(Evoker.class.isAssignableFrom(clazz)) {
-						entity = net.minecraft.world.entity.EntityType.EVOKER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+						entity = net.minecraft.world.entity.EntityTypes.EVOKER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 					} else if(Illusioner.class.isAssignableFrom(clazz)) {
-						entity = net.minecraft.world.entity.EntityType.ILLUSIONER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+						entity = net.minecraft.world.entity.EntityTypes.ILLUSIONER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 					}
 				} else if(Vindicator.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.VINDICATOR.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.VINDICATOR.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(Pillager.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.PILLAGER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.PILLAGER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Turtle.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.TURTLE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.TURTLE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Phantom.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.PHANTOM.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.PHANTOM.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Fish.class.isAssignableFrom(clazz)) {
 				if(Cod.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.COD.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.COD.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(PufferFish.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.PUFFERFISH.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.PUFFERFISH.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(Salmon.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.SALMON.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.SALMON.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				} else if(TropicalFish.class.isAssignableFrom(clazz)) {
-					entity = net.minecraft.world.entity.EntityType.TROPICAL_FISH.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+					entity = net.minecraft.world.entity.EntityTypes.TROPICAL_FISH.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				}
 			} else if(Dolphin.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.DOLPHIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.DOLPHIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Ocelot.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.OCELOT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.OCELOT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Ravager.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.RAVAGER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.RAVAGER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Panda.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.PANDA.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.PANDA.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Fox.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.FOX.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.FOX.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Bee.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.BEE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.BEE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Hoglin.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.HOGLIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.HOGLIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Piglin.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.PIGLIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.PIGLIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(PiglinBrute.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.PIGLIN_BRUTE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.PIGLIN_BRUTE.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Strider.class.isAssignableFrom(clazz)) {
-				entity = net.minecraft.world.entity.EntityType.STRIDER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.STRIDER.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 			} else if(Zoglin.class.isAssignableFrom(clazz))
-				entity = net.minecraft.world.entity.EntityType.ZOGLIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				entity = net.minecraft.world.entity.EntityTypes.ZOGLIN.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 
 			if(entity != null) {
 				entity.absSnapTo(x, y, z, yaw, pitch);
@@ -1996,7 +2010,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 		} else if(ExperienceOrb.class.isAssignableFrom(clazz)) {
 			entity = new net.minecraft.world.entity.ExperienceOrb(world, x, y, z, 0);
 		} else if(LightningStrike.class.isAssignableFrom(clazz)) {
-			entity = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+			entity = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 		} else if(AreaEffectCloud.class.isAssignableFrom(clazz)) {
 			entity = new net.minecraft.world.entity.AreaEffectCloud(world, x, y, z);
 		} else if(EvokerFangs.class.isAssignableFrom(clazz))
@@ -2033,14 +2047,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 
 		net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow;
 		if (TippedArrow.class.isAssignableFrom(clazz)) {
-			arrow = net.minecraft.world.entity.EntityType.ARROW.create(this.world, EntitySpawnReason.COMMAND);
+			arrow = net.minecraft.world.entity.EntityTypes.ARROW.create(this.world, EntitySpawnReason.COMMAND);
 			((Arrow) arrow.getBukkitEntity()).setBasePotionType(PotionType.WATER);
 		} else if (SpectralArrow.class.isAssignableFrom(clazz)) {
-			arrow = net.minecraft.world.entity.EntityType.SPECTRAL_ARROW.create(this.world, EntitySpawnReason.COMMAND);
+			arrow = net.minecraft.world.entity.EntityTypes.SPECTRAL_ARROW.create(this.world, EntitySpawnReason.COMMAND);
 		} else if (Trident.class.isAssignableFrom(clazz)) {
-			arrow = net.minecraft.world.entity.EntityType.TRIDENT.create(this.world, EntitySpawnReason.COMMAND);
+			arrow = net.minecraft.world.entity.EntityTypes.TRIDENT.create(this.world, EntitySpawnReason.COMMAND);
 		} else {
-			arrow = net.minecraft.world.entity.EntityType.ARROW.create(this.world, EntitySpawnReason.COMMAND);
+			arrow = net.minecraft.world.entity.EntityTypes.ARROW.create(this.world, EntitySpawnReason.COMMAND);
 		}
 
 		arrow.snapTo(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
@@ -2179,7 +2193,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 
 	@Override
 	public LightningStrike strikeLightning(Location loc) {
-		LightningBolt lightning = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		LightningBolt lightning = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 		lightning.snapTo(loc.getX(), loc.getY(), loc.getZ());
 		// nms.strikeLightning(lightning);
 		return (LightningStrike) ((EntityBridge) lightning).getBukkitEntity();
@@ -2193,7 +2207,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 	
 	private LightningStrike strikeLightning0(Location loc, boolean isVisual) {
 		Preconditions.checkArgument(loc != null, "Location cannot be null");
-		LightningBolt lightning = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(this.world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		LightningBolt lightning = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(this.world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 		lightning.snapTo(loc.getX(), loc.getY(), loc.getZ());
 		// lightning.isEffect = isVisual;
 		// this.nms.strikeLightning(lightning);
@@ -2718,37 +2732,39 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 		return null;
 	}
 	
-	@Override
-	public BiomeProvider vanillaBiomeProvider() {
-		ServerChunkCache serverCache = this.getHandle().getChunkSource();
-		net.minecraft.world.level.chunk.ChunkGenerator gen = serverCache.getGenerator();
-		final BiomeSource biomeSource;
+	 @Override
+	    public BiomeProvider vanillaBiomeProvider() {
+	        ServerChunkCache serverCache = this.getHandle().getChunkSource();
 
-		/*
-	      if (gen instanceof CustomChunkGenerator custom) {
-	         biomeSource = custom.getDelegate().getBiomeSource();
-	      } else {
-	         biomeSource = gen.getBiomeSource();
-	      }
+	        final net.minecraft.world.level.chunk.ChunkGenerator gen = serverCache.getGenerator();
+	        net.minecraft.world.level.biome.BiomeSource biomeSource;
+	        // if (gen instanceof org.bukkit.craftbukkit.generator.CustomChunkGenerator custom) {
+	        //     biomeSource = custom.getDelegate().getBiomeSource();
+	        // } else {
+	            biomeSource = gen.getBiomeSource();
+	        // }
+	        // if (biomeSource instanceof org.bukkit.craftbukkit.generator.CustomWorldChunkManager customBiomeSource) {
+	        //    biomeSource = customBiomeSource.vanillaBiomeSource;
+	        // }
+	        final net.minecraft.world.level.biome.BiomeResolver resolver = biomeSource.createUncachedResolver(serverCache.randomState());
 
-	      if (biomeSource instanceof CustomWorldChunkManager customBiomeSource) {
-	         biomeSource = customBiomeSource.vanillaBiomeSource;
-	      }
-		 */
-		biomeSource = gen.getBiomeSource();
+	        final List<Biome> possibleBiomes = biomeSource.possibleBiomes().stream()
+	            .map(CraftBiome::minecraftHolderToBukkit)
+	            .toList();
+	        return new BiomeProvider() {
+	            @Override
+	            public Biome getBiome(final org.bukkit.generator.WorldInfo worldInfo, final int x, final int y, final int z) {
+	                return CraftBiome.minecraftHolderToBukkit(resolver.getNoiseBiome(
+	                    QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z))
+	                );
+	            }
 
-		final Climate.Sampler sampler = serverCache.randomState().sampler();
-		final List<Biome> possibleBiomes = biomeSource.possibleBiomes().stream().map(CraftBiome::minecraftHolderToBukkit).toList();
-		return new BiomeProvider() {
-			public Biome getBiome(WorldInfo worldInfo, int x, int y, int z) {
-				return CraftBiome.minecraftHolderToBukkit(biomeSource.getNoiseBiome(x >> 2, y >> 2, z >> 2, sampler));
-			}
-
-			public List<Biome> getBiomes(WorldInfo worldInfo) {
-				return possibleBiomes;
-			}
-		};
-	}
+	            @Override
+	            public List<Biome> getBiomes(final org.bukkit.generator.WorldInfo worldInfo) {
+	                return possibleBiomes;
+	            }
+	        };
+	    }
 
 	@Override
 	public @NotNull PersistentDataContainer getPersistentDataContainer() {
@@ -2862,18 +2878,16 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 		return super.spawn(location, clazz, function, reason);
 	}
 
-	@Override
-	public boolean hasStructureAt(@NotNull Position position, @NotNull Structure structure) {
-		// TODO Auto-generated method stub
-        net.minecraft.world.level.levelgen.structure.Structure stru =
-        		this.getHandle().registryAccess().lookupOrThrow(Registries.STRUCTURE)
-        		.get(
-        				CraftNamespacedKey.toMinecraft(structure.getStructureType().getKey())
-        		).orElseThrow().value();
 
-        return this.getHandle().structureManager().getStructureWithPieceAt(MCUtil_toBlockPos(position), stru).isValid();
-
-	}
+    @Override
+    public boolean hasStructureAt(final io.papermc.paper.math.Position position, final Structure structure) {
+        return this.world.structureManager().getStructureWithPieceAt(
+            position.blockX(),
+            position.blockY(),
+            position.blockZ(),
+            CraftStructure.bukkitToMinecraft(structure)
+        ).isValid();
+    }
 	
 	// TODO: MCUtil.toBlockPos
     public static BlockPos MCUtil_toBlockPos(Position pos) {
@@ -2914,20 +2928,23 @@ public class CraftWorld extends CraftRegionAccessor implements World {
         return this.locateNearestBiome(origin, radius, 32, 64, biomes);
     }
 
-	@Override
-    public BiomeSearchResult locateNearestBiome(Location origin, int radius, int horizontalInterval, int verticalInterval, org.bukkit.block.Biome ... biomes) {
+    @Override
+    public BiomeSearchResult locateNearestBiome(Location origin, int radius, int horizontalInterval, int verticalInterval, Biome... biomes) {
         BlockPos originPos = CraftLocation.toBlockPosition(origin);
-        HashSet<Holder<net.minecraft.world.level.biome.Biome>> holders = new HashSet<Holder<net.minecraft.world.level.biome.Biome>>();
-        for (org.bukkit.block.Biome biome : biomes) {
+        Set<Holder<net.minecraft.world.level.biome.Biome>> holders = new HashSet<>();
+
+        for (Biome biome : biomes) {
             holders.add(CraftBiome.bukkitToMinecraftHolder(biome));
         }
 
-        Climate.Sampler sampler = this.getHandle().getChunkSource().randomState().sampler();
-        Pair<BlockPos, Holder<net.minecraft.world.level.biome.Biome>> found = this.getHandle().getChunkSource().getGenerator().getBiomeSource().findClosestBiome3d(originPos, radius, horizontalInterval, verticalInterval, holders::contains, sampler, this.getHandle());
+        final RandomState randomState = this.getHandle().getChunkSource().randomState();
+        // The given predicate is evaluated once at the start of the search, so performance isn't a large concern.
+        Pair<BlockPos, Holder<net.minecraft.world.level.biome.Biome>> found = this.getHandle().getChunkSource().getGenerator().getBiomeSource().findClosestBiome3d(originPos, radius, horizontalInterval, verticalInterval, holders::contains, randomState, this.getHandle());
         if (found == null) {
             return null;
         }
-        return new CraftBiomeSearchResult(CraftBiome.minecraftHolderToBukkit((Holder)found.getSecond()), new Location((World)this, (double)((BlockPos)found.getFirst()).getX(), (double)((BlockPos)found.getFirst()).getY(), (double)((BlockPos)found.getFirst()).getZ()));
+
+        return new CraftBiomeSearchResult(CraftBiome.minecraftHolderToBukkit(found.getSecond()), CraftLocation.toBukkit(found.getFirst(), this));
     }
 
 	@Override
@@ -3015,10 +3032,10 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 
         return this.getStructures(x, z, struct -> registry.getKey(struct).equals(key));
 	}
-	
+
     private List<GeneratedStructure> getStructures(int x, int z, Predicate<net.minecraft.world.level.levelgen.structure.Structure> predicate) {
         List<GeneratedStructure> structures = new ArrayList<>();
-        for (StructureStart start : this.getHandle().structureManager().startsForStructure(new ChunkPos(x, z), predicate)) {
+        for (StructureStart start : this.getHandle().structureManager().startsForStructure(x, z, predicate)) {
             structures.add(new CraftGeneratedStructure(start));
         }
 
@@ -3162,6 +3179,87 @@ public class CraftWorld extends CraftRegionAccessor implements World {
 			@NotNull Predicate<PoiType> poiTypePredicate, @Positive int radius, @NotNull Occupancy occupancy) {
 		// TODO Auto-generated method stub
 		return null;
+	}
+	
+	// 26.3:
+
+	@Override
+	public @NotNull ChunkGenerationState getChunkGenerationState(int x, int z) {
+		return FeatureHooks.getChunkGenerationState(this.world, x, z);
+	}
+
+	@Override
+	public @NotNull CompletableFuture<@NotNull ChunkGenerationState> getChunkGenerationStateAsync(int x, int z) {
+		return FeatureHooks.getChunkGenerationStateAsync(this.world, x, z);
+	}
+
+	@Override
+	public @Nullable WorldClock getDefaultClock() {
+		return this.world.dimensionType().defaultClock().map(PaperWorldClock::minecraftHolderToBukkit).orElse(null);
+	}
+	
+    @Override
+    public void setFullTime(final WorldClock clock, final long time) {
+        Preconditions.checkArgument(clock != null, "clock cannot be null");
+        this.setFullTime(PaperWorldClock.bukkitToMinecraftHolder(clock), time);
+    }
+
+    private void setFullTime(final Holder<net.minecraft.world.clock.WorldClock> clock, final long time) {
+        Preconditions.checkArgument(time >= 0, "time cannot be negative, was %s", time);
+        final long currentClockTime = this.world.clockManager().getInstance(clock).totalTicks();
+        final ClockTimeSkipEvent event = CraftEventFactory.createTimeSkipEvent(this.world, clock, ClockTimeSkipEvent.SkipReason.CUSTOM, time - currentClockTime);
+        if (!event.callEvent()) {
+            return;
+        }
+
+        // Updates the clock for all players
+        this.world.clockManager().setTotalTicks(clock, Math.max(currentClockTime + event.getSkipAmount(), 0L));
+    }
+
+
+	@Override
+	public long getFullTime(@NotNull WorldClock clock) {
+		Preconditions.checkArgument(clock != null, "clock cannot be null");
+        return this.world.clockManager().getInstance(PaperWorldClock.bukkitToMinecraftHolder(clock)).totalTicks();
+	}
+
+
+	@Override
+	public boolean isClockPaused(@NotNull WorldClock clock) {
+		return this.world.clockManager().getInstance(PaperWorldClock.bukkitToMinecraftHolder(clock)).isPaused();
+	}
+
+	@Override
+	public void setClockPaused(@NotNull WorldClock clock, boolean paused) {
+		 Preconditions.checkArgument(clock != null, "clock cannot be null");
+	     this.world.clockManager().setPaused(PaperWorldClock.bukkitToMinecraftHolder(clock), paused);
+	}
+
+    @Override
+    public float getClockRate(final WorldClock clock) {
+        Preconditions.checkArgument(clock != null, "clock cannot be null");
+        return this.world.clockManager().getInstance(PaperWorldClock.bukkitToMinecraftHolder(clock)).rate();
+    }
+
+    @Override
+    public void setClockRate(final WorldClock clock, final float rate) {
+        Preconditions.checkArgument(clock != null, "clock cannot be null");
+        Preconditions.checkArgument(Float.isFinite(rate) && rate > 0.0F, "rate must be positive and finite, was %s", rate);
+        this.world.clockManager().setRate(PaperWorldClock.bukkitToMinecraftHolder(clock), rate);
+    }
+
+	@Override
+	public void setAllowMonsterSpawning(boolean allowMonsters) {
+		this.world.getChunkSource().setSpawnSettings(allowMonsters);
+	}
+
+	@Override
+	public <T> void spawnParticle(@NotNull Particle particle, @Nullable List<Player> receivers, @Nullable Player source,
+			double x, double y, double z, int count, double offsetX, double offsetY, double offsetZ, double speedX,
+			double speedY, double speedZ, @Nullable T data, boolean force,
+			@NotNull RandomizationType randomizationType) {
+		// TODO Auto-generated method stub
+		
 	}
 	
 }

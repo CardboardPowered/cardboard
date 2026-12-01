@@ -8,15 +8,24 @@ import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
 import io.papermc.paper.datacomponent.DataComponentType;
 import io.papermc.paper.entity.LookAnchor;
+import io.papermc.paper.entity.RemovalReason;
 import io.papermc.paper.entity.TeleportFlag;
+import io.papermc.paper.math.Angle;
+
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 
 import me.isaiah.common.entity.IRemoveReason;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.key.Namespaced;
 import net.kyori.adventure.pointer.PointersSupplier;
+import net.kyori.adventure.sound.Sound.Source;
 import net.kyori.adventure.util.TriState;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.minecraft.nbt.CompoundTag;
@@ -29,6 +38,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityProcessor;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -42,18 +52,22 @@ import org.bukkit.EntityEffect;
 import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.PistonMoveReaction;
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.craftbukkit.CraftSound;
 import org.bukkit.craftbukkit.block.CraftBlock;
+import org.bukkit.craftbukkit.damage.CraftDamageSource;
+import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer;
 import org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry;
 import org.bukkit.craftbukkit.util.CraftChatMessage;
 import org.bukkit.craftbukkit.util.CraftLocation;
 import org.bukkit.craftbukkit.util.CraftSpawnCategory;
 import org.bukkit.craftbukkit.util.CraftVector;
+import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.EntitySnapshot;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -61,6 +75,7 @@ import org.bukkit.entity.Pose;
 import org.bukkit.entity.SpawnCategory;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityRemoveEvent.Cause;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.metadata.MetadataValue;
@@ -77,8 +92,10 @@ import org.cardboardpowered.bridge.world.entity.EntityBridge;
 import org.cardboardpowered.bridge.world.item.ItemStackBridge;
 import org.cardboardpowered.bridge.world.level.LevelBridge;
 import org.cardboardpowered.impl.world.CraftWorld;
+import org.checkerframework.checker.index.qual.NonNegative;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
 import org.slf4j.Logger;
 
 public abstract class CraftEntity implements org.bukkit.entity.Entity {
@@ -207,7 +224,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
         }
         // Paper end
         this.entity.setDeltaMovement(CraftVector.toVec3(velocity));
-        this.entity.hurtMarked = true;
+        this.entity.syncVelocity = true;
     }
 
     /**
@@ -874,7 +891,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
 
     @Override
     public void setInvulnerable(boolean flag) {
-        this.getHandle().setInvulnerable(flag);
+        this.getHandle().setPermanentlyInvulnerable(flag);
     }
 
     @Override
@@ -1035,7 +1052,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
             final TagValueOutput output = TagValueOutput.createWithContext(problemReporter, level.registryAccess());
             this.getHandle().saveAsPassenger(output);//, false, true, true); // TODO
 
-            return net.minecraft.world.entity.EntityType.loadEntityRecursive(output.buildResult(), level, EntitySpawnReason.LOAD, EntityProcessor.NOP);
+            return net.minecraft.world.entity.EntityType.loadEntityRecursive(output.buildResult(), level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), EntityProcessor.NOP);
         }
     }
 
@@ -1343,5 +1360,110 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
     public boolean hasData(final @NotNull DataComponentType type) {
         return this.entity.get(io.papermc.paper.datacomponent.PaperDataComponentType.bukkitToMinecraft(type)) != null;
     }
+    
+    // 26.3 start
+    
+    @Override
+    public net.kyori.adventure.sound.Sound.Source soundSource() {
+        return this.getSoundCategory().soundSource();
+    }
+
+    @Override
+    public void setRotation(Angle yaw, Angle pitch) {
+        float yawValue = Location.normalizeYaw(yaw.degrees());
+        float pitchValue = Location.normalizePitch(pitch.degrees());
+
+        this.getHandle().forceSetRotation(yawValue, yaw.relative(), pitchValue, pitch.relative());
+    }
+    
+	@Override
+	public @Nullable Cause getRemoveEventCause() {
+		// TODO Auto-generated method stub
+		return Cause.PLUGIN; // TODO
+	}
+
+	@Override
+	public @Nullable RemovalReason getRemovalReason() {
+		final Entity.RemovalReason removalReason = this.entity.getRemovalReason();
+        return removalReason == null ? null : RemovalReason.valueOf(removalReason.name());
+	}
+
+	@Override
+	public @Nullable ItemStack getWeapon() {
+		net.minecraft.world.item.ItemStack stack = this.getHandle().getWeaponItem();
+        return stack == null ? null : CraftItemStack.asBukkitCopy(stack);
+	}
+
+	@Override
+    public SoundCategory getSoundCategory() {
+        return SoundCategory.valueOf(this.getHandle().getSoundSource().name());
+    }
+
+	@Override
+    public int getInvulnerableTime() {
+        return this.getHandle().getInvulnerableTime();
+    }
+
+	@Override
+    public void setInvulnerableTime(final int ticks) {
+		if (ticks < 0) {
+			throw new IllegalArgumentException("Cardboard: Invulnerable time cannot be negative");
+		}
+		this.getHandle().setInvulnerableTime(ticks);
+    }
+
+	@Override
+	public boolean isMarkedInvulnerable() {
+		 return this.getHandle().isInvulnerable();
+	}
+
+	@Override
+	public boolean isInvulnerableTo(@NotNull DamageSource source) {
+		return this.getHandle().isInvulnerableToBase(((CraftDamageSource) source).getHandle());
+	}
+
+	@Override
+	public double getDefaultGravity() {
+		return getGravity(); // TODO: Add acesswidener for EntityType.getDefaultGravity() and use that instead of hardcoding getGravity
+		// return this.getHandle().getDefaultGravity();
+	}
+
+	@Override
+	public double getGravity() {
+		return this.getHandle().getGravity();
+	}
+
+	@Override
+	public float getAirDrag() {
+		return 0; // TODO: Add acesswidener for EntityType.getAirDrag() and use that instead of hardcoding 0
+		// return this.getHandle().getAirDrag();
+	}
+
+	@Override
+	public boolean isAlliedTo(org.bukkit.entity.@NotNull Entity other) {
+		return this.getHandle().isAlliedTo(((CraftEntity)other).getHandle());
+	}
+
+	@Override
+	public @UnmodifiableView @NotNull Map<Key, Predicate<org.bukkit.entity.Entity>> getAdditionalAlliedRules() {
+		return Collections.emptyMap(); // TODO: Implement additional allied rules in the future
+		// return Collections.unmodifiableMap(this.additionalAlliedRules);
+	}
+
+	@Override
+	public void addAdditionalAlliedRule(@NotNull Key key, @NotNull Predicate<org.bukkit.entity.Entity> predicate) {
+		// TODO Auto-generated method stub
+		
+	}
+	@Override
+	public void removeAdditionalAlliedRule(@NotNull Key key) {
+		// TODO Auto-generated method stub
+		
+	}
+	@Override
+	public void removeAdditionalAlliedRule(@NotNull Namespaced namespaced) {
+		// TODO Auto-generated method stub
+		
+	}
 
 }

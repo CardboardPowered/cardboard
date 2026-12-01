@@ -1,6 +1,8 @@
 package org.bukkit.craftbukkit.entity;
 
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Mob;
+
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.entity.Ageable;
 
@@ -39,6 +41,12 @@ public class CraftAgeable extends CraftCreature implements Ageable {
     public void setBaby() {
         if (this.isAdult()) {
             this.setAge(AgeableMob.BABY_START_AGE);
+        }
+    }
+    
+    public static void setBaby(Mob mob, boolean baby) {
+        if (baby != mob.isBaby()) {
+            mob.setBaby(baby);
         }
     }
 

@@ -245,4 +245,11 @@ public final class PaperLevelOverrides extends SavedData implements ServerLevelD
             return new RespawnData(respawnData.pos(), respawnData.yaw(), respawnData.pitch()).normalized();
         }
     }
+
+	@Override
+	public void setAllowCommands(boolean allowCommands) {
+        if (this.isAllowCommands() != allowCommands) {
+            this.syncRootData(rootData -> rootData.setAllowCommands(allowCommands));
+        }
+	}
 }

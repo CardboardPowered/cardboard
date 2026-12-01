@@ -6,7 +6,12 @@ import java.util.Iterator;
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.server.ServerListPingEvent;
+import org.bukkit.util.CachedServerIcon;
 import org.cardboardpowered.impl.util.CardboardCachedServerIcon;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import com.destroystokyo.paper.network.StatusClient;
 
 import org.cardboardpowered.bridge.server.level.ServerPlayerBridge;
 import net.minecraft.network.Connection;
@@ -21,7 +26,7 @@ public class CardboardServerListPingEvent extends ServerListPingEvent {
     //      public ServerListPingEvent(@NotNull InetAddress address, @NotNull String motd, boolean shouldSendChatPreviews, int numPlayers, int maxPlayers) {
 
     public CardboardServerListPingEvent(Connection connection, MinecraftServer server) {
-        super("", ((InetSocketAddress) connection.getRemoteAddress()).getAddress(), server.getMotd(), server.getPlayerList().getPlayerCount(), server.getPlayerList().getMaxPlayers());
+        super("", ((InetSocketAddress) connection.getRemoteAddress()), server.getMotd(), server.getPlayerList().getPlayerCount(), server.getPlayerList().getMaxPlayers());
         this.players = server.getPlayerList().players.toArray();
         this.icon = CraftServer.INSTANCE.getServerIcon();
     }

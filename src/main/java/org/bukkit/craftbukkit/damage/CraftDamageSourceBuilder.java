@@ -1,10 +1,15 @@
 package org.bukkit.craftbukkit.damage;
 
 import com.google.common.base.Preconditions;
+
+import java.util.function.Consumer;
+
 import org.bukkit.Location;
 import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageSource.Builder;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
+import org.jetbrains.annotations.NotNull;
 
 public class CraftDamageSourceBuilder implements DamageSource.Builder {
 
@@ -12,6 +17,8 @@ public class CraftDamageSourceBuilder implements DamageSource.Builder {
     private Entity causingEntity;
     private Entity directEntity;
     private Location damageLocation;
+    
+    private net.kyori.adventure.pointer.Pointers damageContext;
 
     public CraftDamageSourceBuilder(DamageType damageType) {
         Preconditions.checkArgument(damageType != null, "DamageType cannot be null");
@@ -41,7 +48,28 @@ public class CraftDamageSourceBuilder implements DamageSource.Builder {
 
     @Override
     public DamageSource build() {
-        return CraftDamageSource.buildFromBukkit(this.damageType, this.causingEntity, this.directEntity, this.damageLocation);
+    	if (this.causingEntity != null && this.directEntity == null) {
+            throw new IllegalArgumentException("Cardboard: directEntity can not be null if causingEntity exists.");
+        }
+    	
+    	DamageSource source = CraftDamageSource.buildFromBukkit(this.damageType, this.causingEntity, this.directEntity, this.damageLocation);
+    	
+    	if (this.damageContext != null) {
+    		if (source instanceof CraftDamageSource) {
+    			((CraftDamageSource) source).cardboard$setDamagePointers(this.damageContext);
+    		}
+        }
+    
+    	return source;
+    }
+
+    @Override
+    public org.bukkit.damage.DamageSource.Builder withDamageContext(
+            java.util.function.Consumer<net.kyori.adventure.pointer.Pointers.Builder> consumer) {
+        final net.kyori.adventure.pointer.Pointers.Builder builder = net.kyori.adventure.pointer.Pointers.builder();
+        consumer.accept(builder);
+        this.damageContext = builder.build();
+        return this;
     }
 
 }

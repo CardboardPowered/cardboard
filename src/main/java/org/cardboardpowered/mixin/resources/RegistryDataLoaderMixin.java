@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 import com.mojang.serialization.Decoder;
 
 import io.papermc.paper.registry.PaperRegistryAccess;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderLookup.RegistryLookup;
 import net.minecraft.core.Registry;
@@ -47,11 +48,42 @@ public class RegistryDataLoaderMixin {
     }
     */
     
+
+	/**
+	 * @author Cardboard
+	 * @reason Paper: add method to get the value for pre-filling builders in the reg mod API
+	 */
+	@Overwrite
+	private static RegistryInfoLookup createContext(final List<RegistryLookup<?>> contextRegistries, final List<RegistryLoadTask<?>> newRegistriesAndLoaders) {
+		final Map<ResourceKey<? extends Registry<?>>, HolderGetter<?>> result = new HashMap();
+		contextRegistries.forEach(e -> result.put(e.key(), e));
+		newRegistriesAndLoaders.forEach(e -> result.put(e.registryKey(), e.concurrentRegistrationGetter));
+		
+		
+        HolderLookup.Provider providerForBuilders = HolderLookup.Provider.create(java.util.stream.Stream.concat(contextRegistries.stream(), newRegistriesAndLoaders.stream().map(t -> t.registry))); // Paper - add method to get the value for pre-filling builders in the reg mod API
+
+		
+		return new RegistryInfoLookup() {
+			@Override
+			public <T> Optional<HolderGetter<T>> lookup(final ResourceKey<? extends Registry<? extends T>> key) {
+				return Optional.ofNullable((HolderGetter)result.get(key));
+			}
+			
+			
+			// @Override
+            public HolderLookup.Provider lookupForValueCopyViaBuilders() {
+                return providerForBuilders;
+            }
+			
+		};
+	}
+
+	
     /**
      * @author Cardboard
      * @reason Paper: add method to get the value for pre-filling builders in the reg mod API
      */
-    @Overwrite
+    /*Overwrite
     // private static RegistryOps.RegistryInfoLookup createContext(List<HolderLookup.RegistryLookup<?>> registries, List<Loader<?>> additionalRegistries) {
     private static RegistryInfoLookup createContext(final List<RegistryLookup<?>> registries,
 			final List<RegistryLoadTask<?>> additionalRegistries) {
@@ -81,6 +113,7 @@ public class RegistryDataLoaderMixin {
             
         };
     }
+    */
     
     /*
     @Shadow
@@ -89,9 +122,11 @@ public class RegistryDataLoaderMixin {
     }
     */
 
+	/*
     @Shadow
     private static <T> RegistryOps.RegistryInfo<T> createInfoForContextRegistry(HolderLookup.RegistryLookup<T> registry) {
         return new RegistryOps.RegistryInfo<T>(registry, registry, registry.registryLifecycle());
     }
+    */
     
 }

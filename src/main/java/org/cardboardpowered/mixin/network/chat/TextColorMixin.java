@@ -2,6 +2,12 @@ package org.cardboardpowered.mixin.network.chat;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.TextColor;
+
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.cardboardpowered.bridge.network.chat.TextColorBridge;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +25,7 @@ public class TextColorMixin implements TextColorBridge {
     @Inject(method = "<init>(ILjava/lang/String;)V", at = @At("RETURN"))
     private void initFormat(int value, String name, CallbackInfo ci) {
         if (name != null) {
-            this.format = ChatFormatting.getByName(name);
+            this.format = cb$getByName(name);
         } else {
             this.format = null;
         }
@@ -34,4 +40,18 @@ public class TextColorMixin implements TextColorBridge {
     public @Nullable ChatFormatting cardboard$getFormat() {
         return format;
     }
+    
+    private Map<String, ChatFormatting> cb$FORMATTING_BY_NAME;
+
+    private @Nullable ChatFormatting cb$getByName(final @Nullable String name) {
+    	
+    	if (cb$FORMATTING_BY_NAME == null) {
+    		cb$FORMATTING_BY_NAME = (Map<String, ChatFormatting>) Arrays.stream(ChatFormatting.values())
+    	    	      .collect(Collectors.toMap(format -> format.name().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""), f -> f));
+    	}
+    	
+    	String cleanName = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
+        return name == null ? null : (ChatFormatting)cb$FORMATTING_BY_NAME.get(cleanName);
+     }
+
 }

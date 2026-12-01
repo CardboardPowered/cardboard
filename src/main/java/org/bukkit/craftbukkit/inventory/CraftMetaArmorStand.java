@@ -1,17 +1,17 @@
 package org.bukkit.craftbukkit.inventory;
 
 import com.google.common.collect.ImmutableMap.Builder;
+import java.util.Map;
+import java.util.Objects;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.component.TypedEntityData;
 import org.bukkit.Material;
 import org.bukkit.configuration.serialization.DelegateDeserialization;
 import org.cardboardpowered.bridge.world.item.component.TypedEntityDataBridge;
-
-import java.util.Map;
-import java.util.Objects;
 
 @DelegateDeserialization(SerializableMeta.class)
 public class CraftMetaArmorStand extends CraftMetaItem implements com.destroystokyo.paper.inventory.meta.ArmorStandMeta {
@@ -38,10 +38,10 @@ public class CraftMetaArmorStand extends CraftMetaItem implements com.destroysto
         this.entityTag = armorStand.entityTag;
     }
 
-    CraftMetaArmorStand(DataComponentPatch tag, final java.util.Set<net.minecraft.core.component.DataComponentType<?>> extraHandledDcts) {
-        super(tag, extraHandledDcts);
+    CraftMetaArmorStand(DataComponentPatch patch, final java.util.Set<net.minecraft.core.component.DataComponentType<?>> extraHandledComponents) {
+        super(patch, extraHandledComponents);
 
-        getOrEmpty(tag, CraftMetaArmorStand.ENTITY_TAG).ifPresent((nbt) -> {
+        getOrEmpty(patch, CraftMetaArmorStand.ENTITY_TAG).ifPresent((nbt) -> {
             this.entityTag = ((TypedEntityDataBridge)(Object)nbt).copyTagWithEntityId();
         });
     }
@@ -54,7 +54,7 @@ public class CraftMetaArmorStand extends CraftMetaItem implements com.destroysto
             java.io.ByteArrayInputStream buf = new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(entityTag));
             try {
                 this.entityTag = net.minecraft.nbt.NbtIo.readCompressed(buf, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-            } catch (java.io.IOException ex) {
+            } catch (java.io.IOException | net.minecraft.nbt.ReportedNbtException | net.minecraft.nbt.NbtException ex) {
                 java.util.logging.Logger.getLogger(CraftMetaItem.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
             }
             return;
@@ -90,13 +90,13 @@ public class CraftMetaArmorStand extends CraftMetaItem implements com.destroysto
         super.deserializeInternal(tag, context);
 
         tag.getCompound(CraftMetaArmorStand.ENTITY_TAG.NBT).ifPresent(entityTag -> {
-            if (!entityTag.contains(ENTITY_ID.NBT)) entityTag.putString(ENTITY_ID.NBT, EntityType.getKey(EntityType.ARMOR_STAND).toString()); // fixup legacy armorstand metas that did not include this.
+            if (!entityTag.contains(ENTITY_ID.NBT)) entityTag.putString(ENTITY_ID.NBT, EntityType.getKey(EntityTypes.ARMOR_STAND).toString()); // fixup legacy armorstand metas that did not include this.
             this.entityTag = entityTag;
         });
     }
 
     @Override
-    void applyToItem(Applicator tag) {
+    void applyToItem(CraftMetaItem.Applicator tag) {
         super.applyToItem(tag);
 
         if (this.entityTag != null) {
@@ -115,7 +115,7 @@ public class CraftMetaArmorStand extends CraftMetaItem implements com.destroysto
     }
 
     boolean isArmorStandEmpty() {
-        return this.entityTag == null || this.entityTag.size() == 1 && this.entityTag.contains("id"); // consider armor stand empty if tag is empty.
+        return this.entityTag == null || this.entityTag.isEmpty(); // consider armor stand empty if tag is empty.
     }
 
     @Override
@@ -177,7 +177,7 @@ public class CraftMetaArmorStand extends CraftMetaItem implements com.destroysto
     private void populateTagIfNull() {
         if (this.entityTag == null) {
             this.entityTag = new CompoundTag();
-            this.entityTag.putString(ENTITY_ID.NBT, EntityType.getKey(EntityType.ARMOR_STAND).toString());
+            this.entityTag.putString(ENTITY_ID.NBT, EntityType.getKey(EntityTypes.ARMOR_STAND).toString());
         }
     }
 

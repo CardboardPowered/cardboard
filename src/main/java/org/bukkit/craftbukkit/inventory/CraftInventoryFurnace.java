@@ -1,5 +1,6 @@
 package org.bukkit.craftbukkit.inventory;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import org.bukkit.block.Furnace;
 import org.bukkit.inventory.FurnaceInventory;
@@ -45,8 +46,8 @@ public class CraftInventoryFurnace extends CraftInventory implements FurnaceInve
     // Paper start
     @Override
     public boolean isFuel(ItemStack stack) {
-        net.minecraft.server.level.ServerLevel world = ((CraftWorld) org.bukkit.Bukkit.getWorlds().get(0)).getHandle();
-        return stack != null && !stack.getType().isEmpty() && world.fuelValues().isFuel(CraftItemStack.asNMSCopy(stack));
+        boolean stackExist = stack != null && !stack.isEmpty();
+        return stackExist && CraftItemStack.asNMSCopy(stack).has(DataComponents.COOKING_FUEL);
     }
 
     @Override

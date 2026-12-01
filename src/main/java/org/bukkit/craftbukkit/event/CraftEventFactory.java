@@ -42,8 +42,10 @@ import io.papermc.paper.connection.PlayerConnection;
 import io.papermc.paper.event.block.BellRingEvent;
 import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
 import io.papermc.paper.event.world.PaperWorldGameRuleChangeEvent;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.Connection;
@@ -55,6 +57,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -132,16 +135,21 @@ import org.bukkit.event.entity.VillagerCareerChangeEvent.ChangeReason;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.server.ServerListPingEvent;
+import org.bukkit.event.world.ClockTimeSkipEvent;
+import org.bukkit.event.world.ClockTimeSkipEvent.SkipReason;
 import org.bukkit.event.world.LootGenerateEvent;
+import org.bukkit.event.world.TimeSkipEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.craftbukkit.entity.CraftLivingEntity;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.cardboardpowered.impl.entity.UnknownEntity;
 import org.cardboardpowered.impl.world.CraftWorld;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.InetAddress;
+import java.net.SocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -166,7 +174,7 @@ public class CraftEventFactory {
         CraftServer.INSTANCE.getPluginManager().callEvent(e);
     }
 
-    public static ServerListPingEvent callServerListPingEvent(Server craftServer, InetAddress address, String motd, int numPlayers, int maxPlayers) {
+    public static ServerListPingEvent callServerListPingEvent(Server craftServer, SocketAddress address, String motd, int numPlayers, int maxPlayers) {
     	ServerListPingEvent event =  new ServerListPingEvent("", address, motd, numPlayers, maxPlayers);
         craftServer.getPluginManager().callEvent(event);
         return event;
@@ -572,8 +580,10 @@ public class CraftEventFactory {
 
     public static LootGenerateEvent callLootGenerateEvent(Container inventory, LootTable lootTable, LootContext lootInfo, List<ItemStack> loot, boolean plugin) {
         CraftWorld world = ((LevelBridge)lootInfo.getLevel()).cardboard$getWorld();
-        Entity entity = lootInfo.getOptionalParameter(LootContextParams.THIS_ENTITY);
 
+        Entity entity = lootInfo.getOptional(LootContextParams.THIS_ENTITY);
+
+        
         NamespacedKey key = null; // CraftNamespacedKey.fromMinecraft(((IMixinLootManager)world.getHandle().getServer().getLootManager()).getLootTableToKeyMapBF().get(lootTable));
 
         Registry<LootTable> reg = CraftServer.server.registryAccess().lookupOrThrow(Registries.LOOT_TABLE);
@@ -590,7 +600,7 @@ public class CraftEventFactory {
         Bukkit.getPluginManager().callEvent(event);
         return event;
     }
-
+    
     public static EntityDeathEvent callEntityDeathEvent(net.minecraft.world.entity.LivingEntity victim, DamageSource damageSource, List<org.bukkit.inventory.ItemStack> drops) {
         if (((EntityBridge)victim).getBukkitEntity() instanceof UnknownEntity) {
             UnknownEntity uk = (UnknownEntity) ((EntityBridge)victim).getBukkitEntity();
@@ -1042,4 +1052,19 @@ public class CraftEventFactory {
 	public record GameRuleSetResult<T>(T value, boolean cancelled) {
 	}
 
+    public static ClockTimeSkipEvent createTimeSkipEvent(final CommandSourceStack source, final Holder<net.minecraft.world.clock.WorldClock> clock, final long skipAmount) {
+        return createTimeSkipEvent(source.getLevel(), clock, ClockTimeSkipEvent.SkipReason.COMMAND, skipAmount);
+    }
+
+    public static ClockTimeSkipEvent createTimeSkipEvent(final ServerLevel level, final Holder<net.minecraft.world.clock.WorldClock> clock, final ClockTimeSkipEvent.SkipReason reason, final long skipAmount) {
+        final io.papermc.paper.world.WorldClock bukkitClock = io.papermc.paper.world.PaperWorldClock.minecraftHolderToBukkit(clock);
+        
+        /*
+        if (io.papermc.paper.configuration.GlobalConfiguration.get().time.affectsAllWorlds) {
+            return new ClockTimeSkipEvent(bukkitClock, reason, skipAmount);
+        }
+        */
+        
+        return new TimeSkipEvent(((LevelBridge)level).cardboard$getWorld(), bukkitClock, reason, skipAmount);
+    }
 }

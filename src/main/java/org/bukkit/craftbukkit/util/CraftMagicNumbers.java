@@ -1,8 +1,11 @@
 package org.bukkit.craftbukkit.util;
 
 import com.google.common.base.Preconditions;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Multimap;
 import com.google.common.io.Files;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
@@ -11,15 +14,19 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JavaOps;
 import com.mojang.serialization.JsonOps;
 import io.papermc.paper.adventure.AdventureCodecs;
 import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.datapack.DynamicBuiltinPack;
+import io.papermc.paper.datapack.DynamicBuiltinPacks;
 import io.papermc.paper.registry.RegistryKey;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -31,15 +38,18 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.stream.Stream;
 import io.papermc.paper.entity.EntitySerializationFlag;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.minecraft.SharedConstants;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementTree;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.data.PackOutput;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
@@ -49,8 +59,10 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.ServerAdvancementManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.entity.player.Player;
@@ -75,6 +87,7 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.MemorySection;
 import org.bukkit.craftbukkit.CraftRegistry;
 import org.bukkit.craftbukkit.CraftServer;
+import org.bukkit.craftbukkit.advancement.CraftAdvancement;
 import org.bukkit.craftbukkit.block.data.CraftBlockData;
 import org.bukkit.craftbukkit.block.data.IMagicNumbers;
 import org.bukkit.craftbukkit.damage.CraftDamageSourceBuilder;
@@ -95,8 +108,10 @@ import org.bukkit.plugin.InvalidPluginException;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.potion.PotionType;
 import org.cardboardpowered.BlockImplUtil;
+import org.cardboardpowered.bridge.advancements.AdvancementHolderBridge;
 import org.cardboardpowered.impl.util.CardboardMagicNumbers;
 import org.cardboardpowered.impl.world.CraftWorld;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 @SuppressWarnings("deprecation")
@@ -121,37 +136,39 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return CraftMagicNumbers.getBlock(m);
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public net.kyori.adventure.text.flattener.ComponentFlattener componentFlattener() {
         return io.papermc.paper.adventure.PaperAdventure.FLATTENER;
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public net.kyori.adventure.text.serializer.gson.GsonComponentSerializer colorDownsamplingGsonComponentSerializer() {
         return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.colorDownsamplingGson();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public net.kyori.adventure.text.serializer.gson.GsonComponentSerializer gsonComponentSerializer() {
         return net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson();
     }
 
-    @Override
+    /*
+    @Deprecated(forRemoval = true)
     public net.kyori.adventure.text.serializer.plain.PlainComponentSerializer plainComponentSerializer() {
         return io.papermc.paper.adventure.PaperAdventure.PLAIN;
     }
+    */
 
-    @Override
+    @Deprecated(forRemoval = true)
     public net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer plainTextSerializer() {
         return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer legacyComponentSerializer() {
         return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public net.kyori.adventure.text.Component resolveWithContext(final net.kyori.adventure.text.Component component, final org.bukkit.command.CommandSender context, final org.bukkit.entity.Entity scoreboardSubject, final boolean bypassPermissions) throws IOException {
         //return io.papermc.paper.adventure.PaperAdventure.resolveWithContext(component, context, scoreboardSubject, bypassPermissions);
         return component; // TODO
@@ -325,7 +342,108 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
     private static File getBukkitDataPackFolder() {
         return new File(CraftServer.INSTANCE.getServer().getWorldPath(LevelResource.DATAPACK_DIR).toFile(), "bukkit");
     }
+    
+    @Override
+    public @Nullable Advancement loadAdvancement(final Key key, final String advancement, final boolean persist) {
+        final List<Advancement> advancements = this.loadAdvancements(Map.of(key, advancement), persist, true);
+        return advancements.isEmpty() ? null : advancements.getFirst();
+    }
 
+    @Override 
+    public List<Advancement> loadAdvancements(final Map<Key, String> advancements, final boolean persist) {
+        return this.loadAdvancements(advancements, persist, false);
+    }
+    
+    private List<Advancement> loadAdvancements(final Map<Key, String> advancements, final boolean persist, final boolean lenient) {
+        final ServerAdvancementManager manager = CraftServer.server.getAdvancements();
+        for (final Key key : advancements.keySet()) {
+            final Identifier id = PaperAdventure.asVanilla(key);
+            Preconditions.checkArgument(manager.get(id) == null, "Advancement %s already exists" , id);
+        }
+
+        record AdvancementEntry(AdvancementHolder advancement, JsonElement element) {
+            private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+            public Identifier id() {
+                return this.advancement.id();
+            }
+
+            public String asJsonString() {
+                return GSON.toJson(this.element);
+            }
+        }
+
+        final ImmutableMap.Builder<Identifier, AdvancementHolder> allAdvancements = ImmutableMap.builderWithExpectedSize(manager.advancements.size() + advancements.size());
+        allAdvancements.putAll(manager.advancements);
+
+        final RegistryOps<JsonElement> ops = CraftRegistry.getMinecraftRegistry().createSerializationContext(JsonOps.INSTANCE);
+        final List<AdvancementEntry> newEntries = new ArrayList<>(advancements.size());
+        for (final Map.Entry<Key, String> entry : advancements.entrySet()) {
+            final JsonElement element;
+            try {
+                element = StrictJsonParser.parse(entry.getValue());
+            } catch (final JsonParseException ex) {
+                if (!lenient) {
+                    throw ex; // rethrow
+                } else {
+                    continue;
+                }
+            }
+
+            final DataResult<net.minecraft.advancements.Advancement> advancement = net.minecraft.advancements.Advancement.CODEC.parse(ops, element);
+            if (lenient && advancement.isError()) {
+                continue;
+            }
+
+            final Identifier id = PaperAdventure.asVanilla(entry.getKey());
+            final AdvancementHolder holder = new AdvancementHolder(id, advancement.getOrThrow(JsonParseException::new));
+            allAdvancements.put(id, holder);
+            newEntries.add(new AdvancementEntry(holder, element));
+        }
+        if (newEntries.isEmpty()) return List.of();
+
+        manager.advancements = allAdvancements.build();
+
+        final AdvancementTree tree = manager.tree();
+        tree.addAll(newEntries.stream().map(AdvancementEntry::advancement).toList());
+        tree.repositionNodes();
+
+        boolean shouldSave = persist;
+        if (shouldSave) {
+            shouldSave = DynamicBuiltinPacks.BUKKIT.createIfNeeded(DynamicBuiltinPack.LevelPathAccess.SERVER);
+        }
+
+        final List<Advancement> deserializedAdvancements = new ArrayList<>(advancements.size());
+        for (final AdvancementEntry entry : newEntries) {
+            if (shouldSave) {
+                final Path file = getAddedAdvancements().json(entry.id());
+
+                try {
+                    java.nio.file.Files.createDirectories(file.getParent());
+                    java.nio.file.Files.writeString(file, entry.asJsonString(), StandardCharsets.UTF_8);
+                } catch (final IOException ex) {
+                    LOGGER.error("Error saving advancement {}", entry.id(), ex);
+                }
+            }
+
+            CraftAdvancement cardboard = ((AdvancementHolderBridge)(Object) entry.advancement()).getBukkitAdvancement();
+            
+            deserializedAdvancements.add(cardboard);
+        }
+
+        // TODO
+        // CraftServer.server.getPlayerList().reloadAdvancementData();
+        return deserializedAdvancements;
+    }
+    
+    private static PackOutput.PathProvider getAddedAdvancements() {
+        final class Holder {
+            public static final PackOutput.PathProvider PROVIDER = DynamicBuiltinPacks.BUKKIT.data().createRegistryElementsPathProvider(Registries.ADVANCEMENT);
+        }
+        return Holder.PROVIDER;
+    }
+
+    /*
     @Override
     public Advancement loadAdvancement(NamespacedKey key, String advancement) {
         Preconditions.checkArgument(Bukkit.getAdvancement(key) == null, "Advancement %s already exists", key);
@@ -377,6 +495,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
 
         return null;
     }
+    */
 
     @Override
     public boolean removeAdvancement(NamespacedKey key) {
@@ -430,7 +549,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return clazz;
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public Multimap<Attribute, AttributeModifier> getDefaultAttributeModifiers(Material material, EquipmentSlot slot) {
         // Paper start - delegate to method on ItemType
         final org.bukkit.inventory.ItemType item = material.asItemType();
@@ -439,28 +558,28 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         // Paper end - delegate to method on ItemType
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public CreativeCategory getCreativeCategory(Material material) {
         return material.getCreativeCategory();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public String getBlockTranslationKey(Material material) {
         return material.getBlockTranslationKey();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public String getItemTranslationKey(Material material) {
         return material.getItemTranslationKey();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public String getTranslationKey(EntityType entityType) {
         Preconditions.checkArgument(entityType.getName() != null, "Invalid name of EntityType %s for translation key", entityType);
-        return net.minecraft.world.entity.EntityType.byString(entityType.getName()).map(net.minecraft.world.entity.EntityType::getDescriptionId).orElseThrow();
+        return org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraft(entityType).getDescriptionId();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public String getTranslationKey(ItemStack itemStack) {
         net.minecraft.world.item.ItemStack nmsItemStack = CraftItemStack.asNMSCopy(itemStack);
         return nmsItemStack.getItem().getDescriptionId();
@@ -475,7 +594,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return !toCheck.isNewerThan(ApiVersion.CURRENT) && !toCheck.isOlderThan(minimumVersion);
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public String getTranslationKey(final Attribute attribute) {
         return attribute.getTranslationKey();
     }
@@ -488,7 +607,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return new CraftPotionType(namespacedKey, potionRegistry);
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public DamageSource.Builder createDamageSourceBuilder(DamageType damageType) {
         return new CraftDamageSourceBuilder(damageType);
     }
@@ -508,7 +627,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return CraftRegistry.get(registry, namespacedKey, ApiVersion.CURRENT);
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public com.destroystokyo.paper.util.VersionFetcher getVersionFetcher() {
         //return new com.destroystokyo.paper.PaperVersionFetcher(); // TODO
         return new com.destroystokyo.paper.util.VersionFetcher() {
@@ -524,7 +643,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         };
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public byte[] serializeItem(ItemStack item) {
         Preconditions.checkNotNull(item, "null cannot be serialized");
         Preconditions.checkArgument(!item.isEmpty(), "Empty itemstack cannot be serialized");
@@ -537,7 +656,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         );
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public ItemStack deserializeItem(byte[] data) {
         Preconditions.checkNotNull(data, "null cannot be deserialized");
         Preconditions.checkArgument(data.length > 0, "cannot deserialize nothing");
@@ -567,7 +686,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return (CompoundTag)dataFixer.update(type, new Dynamic<>(NbtOps.INSTANCE, nbt), fromVersion, toVersion).getValue();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public @org.jetbrains.annotations.NotNull Map<String, Object> serializeStack(final ItemStack itemStack) {
         if (itemStack.isEmpty()) {
             return Map.of("id", "minecraft:air", SharedConstants.DATA_VERSION_TAG, this.getDataVersion(), "schema_version", 1);
@@ -783,7 +902,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
             nmsEntity = net.minecraft.world.entity.EntityType.create(
                     TagValueInput.create(problemReporter, world.registryAccess(), compound),
                     world,
-                    net.minecraft.world.entity.EntitySpawnReason.LOAD
+                    new net.minecraft.world.entity.EntitySpawnRequest(net.minecraft.world.entity.EntitySpawnReason.LOAD, false)
             ).orElseThrow(() -> new IllegalArgumentException("An ID was not found for the data. Did you downgrade?"));
         }
 
@@ -827,7 +946,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return compound;
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public int nextEntityId() {
         //return net.minecraft.world.entity.Entity.nextEntityId(); // TODO
         return 0;
@@ -843,7 +962,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return net.minecraft.SharedConstants.getCurrentVersion().protocolVersion();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public boolean isValidRepairItemStack(org.bukkit.inventory.ItemStack itemToBeRepaired, org.bukkit.inventory.ItemStack repairMaterial) {
         if (!itemToBeRepaired.getType().isItem() || !repairMaterial.getType().isItem()) {
             return false;
@@ -851,35 +970,35 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return CraftItemStack.unwrap(itemToBeRepaired).isValidRepairItem(CraftItemStack.unwrap(repairMaterial));
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public boolean hasDefaultEntityAttributes(NamespacedKey entityKey) {
         return net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(CraftNamespacedKey.toMinecraft(entityKey)));
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public org.bukkit.attribute.Attributable getDefaultEntityAttributes(NamespacedKey entityKey) {
         Preconditions.checkArgument(hasDefaultEntityAttributes(entityKey), entityKey + " doesn't have default attributes");
         var supplier = net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier((net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.LivingEntity>) net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(CraftNamespacedKey.toMinecraft(entityKey)));
         return new io.papermc.paper.attribute.UnmodifiableAttributeMap(supplier);
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public org.bukkit.NamespacedKey getBiomeKey(org.bukkit.RegionAccessor accessor, int x, int y, int z) {
         return accessor.getBiome(x, y, z).getKey();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public void setBiomeKey(org.bukkit.RegionAccessor accessor, int x, int y, int z, org.bukkit.NamespacedKey biomeKey) {
         accessor.setBiome(x, y, z, org.bukkit.Registry.BIOME.getOrThrow(biomeKey));
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public String getStatisticCriteriaKey(org.bukkit.Statistic statistic) {
         if (statistic.getType() != org.bukkit.Statistic.Type.UNTYPED) return "minecraft.custom:minecraft." + statistic.getKey().getKey();
         return org.bukkit.craftbukkit.CraftStatistic.getNMSStatistic(statistic).getName();
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public List<net.kyori.adventure.text.Component> computeTooltipLines(final ItemStack itemStack, final io.papermc.paper.inventory.tooltip.TooltipContext tooltipContext, final org.bukkit.entity.Player player) {
         Preconditions.checkArgument(tooltipContext != null, "tooltipContext cannot be null");
         net.minecraft.world.item.TooltipFlag.Default flag = tooltipContext.isAdvanced() ? net.minecraft.world.item.TooltipFlag.ADVANCED : net.minecraft.world.item.TooltipFlag.NORMAL;
@@ -893,7 +1012,7 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
     }
     // Paper end
 
-    @Override
+    @Deprecated(forRemoval = true)
     public org.bukkit.Color getSpawnEggLayerColor(final EntityType entityType, final int layer) {
         final net.minecraft.world.entity.EntityType<?> nmsType = org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraft(entityType);
         
@@ -911,12 +1030,12 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
         return null;
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public io.papermc.paper.plugin.lifecycle.event.LifecycleEventManager<org.bukkit.plugin.Plugin> createPluginLifecycleEventManager(final org.bukkit.plugin.java.JavaPlugin plugin, final java.util.function.BooleanSupplier registrationCheck) {
         return new io.papermc.paper.plugin.lifecycle.event.PaperLifecycleEventManager<>(plugin, registrationCheck);
     }
 
-    @Override
+    @Deprecated(forRemoval = true)
     public org.bukkit.inventory.ItemStack createEmptyStack() {
         return CraftItemStack.asCraftMirror(null);
     }
@@ -931,4 +1050,10 @@ public final class CraftMagicNumbers implements UnsafeValues, IMagicNumbers {
                 .parse(ops, encoded).getOrThrow(IllegalStateException::new)
                 .item());
     }
+
+	@Override
+	public int nextEntityId(World world) {
+		// TODO Auto-generated method stub
+		return 0;
+	}
 }

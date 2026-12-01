@@ -44,7 +44,7 @@ public class ServerStatusPacketListenerImplMixin {
         } else {
             this.hasRequestedStatus = true;
             MinecraftServer server = CraftServer.server;
-
+            
             CardboardServerListPingEvent event = new CardboardServerListPingEvent(connection, server);
             CraftServer.INSTANCE.getPluginManager().callEvent(event);
 

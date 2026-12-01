@@ -160,6 +160,7 @@ import org.bukkit.event.server.TabCompleteEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.ChunkGenerator.ChunkData;
+import org.bukkit.generator.structure.Structure;
 import org.bukkit.help.HelpMap;
 import org.bukkit.inventory.*;
 import org.bukkit.loot.LootTable;
@@ -2663,6 +2664,49 @@ public class CraftServer extends CardboardAbstractServer implements Server {
 	@Override
 	public @NotNull Path getLevelDirectory() {
 		return this.getServer().storageSource.getLevelDirectory().path();
+	}
+
+	@Override
+	public @Nullable ItemStack createExplorerMap(@NotNull World world, @NotNull Location location,
+			@NotNull Structure structure, org.bukkit.map.MapCursor.@NotNull Type mapIcon, int radius,
+			boolean findUnexplored) {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public boolean addRecipe(@Nullable Recipe recipe) {
+		final CraftRecipe craftRecipe = CraftRecipe.fromBukkitRecipe(recipe);
+        if (craftRecipe == null) {
+            return false;
+        }
+
+        craftRecipe.addToCraftingManager();
+        return true;
+	}
+
+	@Override
+	public boolean addRecipes(@NotNull Iterable<Recipe> recipes) {
+		Preconditions.checkArgument(recipes != null, "recipes cannot be null");
+        boolean anyAdded = false;
+        for (Recipe recipe : recipes) {
+            if (this.addRecipe(recipe)) {
+            	anyAdded = true;
+            }
+        }
+        return anyAdded;
+	}
+
+	@Override
+	public boolean hasRecipe(@NotNull NamespacedKey key) {
+		// TODO Auto-generated method stub
+		return false;
+	}
+
+	@Override
+	public boolean removeRecipes(@NotNull Iterable<NamespacedKey> keys) {
+		// TODO Auto-generated method stub
+		return false;
 	}
     
     // public boolean isTickPaused() {

@@ -49,7 +49,7 @@ public class LivingEntityMixin_DamageEvent implements DamageEventBridge {
         float damage = Math.max(amount, 0.0F);
 
         // The hurt cooldown swallows anything that isn't stronger than the hit we are still recovering from.
-        if (self.invulnerableTime > 10 && !source.is(DamageTypeTags.BYPASSES_COOLDOWN) && damage <= this.lastHurt) return;
+        if (self.getInvulnerableTime() > 10 && !source.is(DamageTypeTags.BYPASSES_COOLDOWN) && damage <= this.lastHurt) return;
 
         EntityDamageEvent event = CraftEventFactory.callEntityDamageEvent(self, source, damage);
         if (event.isCancelled()) {

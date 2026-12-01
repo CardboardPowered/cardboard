@@ -16,6 +16,8 @@ import org.cardboardpowered.bridge.advancements.DisplayInfoBridge;
 import org.cardboardpowered.bridge.advancements.AdvancementHolderBridge;
 import org.jetbrains.annotations.Nullable;
 
+import io.papermc.paper.advancement.PaperAdvancementDisplay;
+
 public class CraftAdvancement implements org.bukkit.advancement.Advancement {
 
 	/**
@@ -52,7 +54,8 @@ public class CraftAdvancement implements org.bukkit.advancement.Advancement {
 
 	@Override
 	public io.papermc.paper.advancement.AdvancementDisplay getDisplay() {
-		return this.handle.value().display().map(d -> ((DisplayInfoBridge)d).cardboard$getPaper()).orElse(null);
+		return this.handle.value().display().map(PaperAdvancementDisplay::new).orElse(null);
+		// return this.handle.value().display().map(d -> ((DisplayInfoBridge)d).cardboard$getPaper()).orElse(null);
 	}
 
 	@Deprecated

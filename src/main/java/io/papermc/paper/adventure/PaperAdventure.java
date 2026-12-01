@@ -1,9 +1,11 @@
 package io.papermc.paper.adventure;
 
+import com.google.common.cache.CacheBuilder;
+import com.google.common.cache.CacheLoader;
+import com.google.common.cache.LoadingCache;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.JavaOps;
 import io.netty.util.AttributeKey;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -11,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,18 +27,18 @@ import net.kyori.adventure.text.TranslationArgument;
 import net.kyori.adventure.text.event.DataComponentValue;
 import net.kyori.adventure.text.event.DataComponentValueConverterRegistry;
 import net.kyori.adventure.text.flattener.ComponentFlattener;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.Style;
-import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.ComponentSerializer;
+// import net.kyori.adventure.text.serializer.ansi.ANSIComponentSerializer;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
-import net.kyori.adventure.text.serializer.plain.PlainComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.translation.GlobalTranslator;
 import net.kyori.adventure.util.Codec;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.Removed;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
@@ -47,13 +48,14 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.scores.TeamColor;
 import org.bukkit.craftbukkit.CraftRegistry;
 import org.intellij.lang.annotations.Subst;
 import org.jetbrains.annotations.Contract;
@@ -65,57 +67,55 @@ import static java.util.Objects.requireNonNull;
 public final class PaperAdventure {
     private static final Pattern LOCALIZATION_PATTERN = Pattern.compile("%(?:(\\d+)\\$)?s");
     public static final ComponentFlattener FLATTENER = ComponentFlattener.basic().toBuilder()
-            .complexMapper(TranslatableComponent.class, (translatable, consumer) -> {
-                final Language language = Language.getInstance();
-                final @Nullable String fallback = translatable.fallback();
-                if (!language.has(translatable.key()) && (fallback == null || !language.has(fallback))) {
-                    if (GlobalTranslator.translator().canTranslate(translatable.key(), Locale.US)) {
-                        consumer.accept(GlobalTranslator.render(translatable, Locale.US));
-                        return;
-                    }
+        .complexMapper(TranslatableComponent.class, (translatable, consumer) -> {
+            final Language language = Language.getInstance();
+            final @Nullable String fallback = translatable.fallback();
+            if (!language.has(translatable.key()) && (fallback == null || !language.has(fallback))) {
+                if (GlobalTranslator.translator().canTranslate(translatable.key(), Locale.US)) {
+                    consumer.accept(GlobalTranslator.render(translatable, Locale.US));
+                    return;
                 }
-                final @NotNull String translated = Language.getInstance().getOrDefault(translatable.key(), fallback != null ? fallback : translatable.key());
+            }
+            final @NotNull String translated = Language.getInstance().getOrDefault(translatable.key(), fallback != null ? fallback : translatable.key());
 
-                final Matcher matcher = LOCALIZATION_PATTERN.matcher(translated);
-                final List<TranslationArgument> args = translatable.arguments();
-                int argPosition = 0;
-                int lastIdx = 0;
-                while (matcher.find()) {
-                    // append prior
-                    if (lastIdx < matcher.start()) {
-                        consumer.accept(Component.text(translated.substring(lastIdx, matcher.start())));
-                    }
-                    lastIdx = matcher.end();
+            final Matcher matcher = LOCALIZATION_PATTERN.matcher(translated);
+            final List<TranslationArgument> args = translatable.arguments();
+            int argPosition = 0;
+            int lastIdx = 0;
+            while (matcher.find()) {
+                // append prior
+                if (lastIdx < matcher.start()) {
+                    consumer.accept(Component.text(translated.substring(lastIdx, matcher.start())));
+                }
+                lastIdx = matcher.end();
 
-                    final @Nullable String argIdx = matcher.group(1);
-                    // calculate argument position
-                    if (argIdx != null) {
-                        try {
-                            final int idx = Integer.parseInt(argIdx) - 1;
-                            if (idx < args.size()) {
-                                consumer.accept(args.get(idx).asComponent());
-                            }
-                        } catch (final NumberFormatException ex) {
-                            // ignore, drop the format placeholder
-                        }
-                    } else {
-                        final int idx = argPosition++;
+                final @Nullable String argIdx = matcher.group(1);
+                // calculate argument position
+                if (argIdx != null) {
+                    try {
+                        final int idx = Integer.parseInt(argIdx) - 1;
                         if (idx < args.size()) {
                             consumer.accept(args.get(idx).asComponent());
                         }
+                    } catch (final NumberFormatException ex) {
+                        // ignore, drop the format placeholder
+                    }
+                } else {
+                    final int idx = argPosition++;
+                    if (idx < args.size()) {
+                        consumer.accept(args.get(idx).asComponent());
                     }
                 }
+            }
 
-                // append tail
-                if (lastIdx < translated.length()) {
-                    consumer.accept(Component.text(translated.substring(lastIdx)));
-                }
-            })
-            .build();
+            // append tail
+            if (lastIdx < translated.length()) {
+                consumer.accept(Component.text(translated.substring(lastIdx)));
+            }
+        })
+        .build();
     public static final AttributeKey<Locale> LOCALE_ATTRIBUTE = AttributeKey.valueOf("adventure:locale"); // init after FLATTENER because classloading triggered here might create a logger
-    @Deprecated
-    public static final PlainComponentSerializer PLAIN = PlainComponentSerializer.builder().flattener(FLATTENER).build();
-    //public static final ANSIComponentSerializer ANSI_SERIALIZER = ANSIComponentSerializer.builder().flattener(FLATTENER).build();
+    // public static final ANSIComponentSerializer ANSI_SERIALIZER = ANSIComponentSerializer.builder().flattener(FLATTENER).build();
     private static final TagParser<Tag> NBT_PARSER = TagParser.create(NbtOps.INSTANCE);
     public static final Codec<Tag, String, CommandSyntaxException, RuntimeException> NBT_CODEC = new Codec<>() {
         @Override
@@ -144,8 +144,8 @@ public final class PaperAdventure {
     }
 
     public static <T> ResourceKey<T> asVanilla(
-            final ResourceKey<? extends net.minecraft.core.Registry<T>> registry,
-            final Key key
+        final ResourceKey<? extends net.minecraft.core.Registry<T>> registry,
+        final Key key
     ) {
         return ResourceKey.create(registry, asVanilla(key));
     }
@@ -206,16 +206,6 @@ public final class PaperAdventure {
         return WRAPPER_AWARE_SERIALIZER.serialize(component);
     }
 
-    /**
-     * As {@link #asVanilla(Component)}, but resolves translatable components against the
-     * given locale first, so the receiver is shown their own language.
-     */
-    @Contract("null, _ -> null; !null, _ -> !null")
-    public static net.minecraft.network.chat.Component asVanilla(final @Nullable Component component, final @Nullable Locale locale) {
-        if (component == null) return null;
-        return asVanilla(translated(component, locale));
-    }
-
     public static List<net.minecraft.network.chat.Component> asVanilla(final List<? extends Component> adventures) {
         final List<net.minecraft.network.chat.Component> vanillas = new ArrayList<>(adventures.size());
         for (final Component adventure : adventures) {
@@ -230,19 +220,21 @@ public final class PaperAdventure {
 
     public static boolean hasAnyTranslations() {
         return StreamSupport.stream(GlobalTranslator.translator().sources().spliterator(), false)
-                .anyMatch(t -> t.hasAnyTranslations().toBooleanOrElse(true));
+            .anyMatch(t -> t.hasAnyTranslations().toBooleanOrElse(true));
     }
 
-    private static final Map<Locale, com.mojang.serialization.Codec<Component>> LOCALIZED_CODECS = new ConcurrentHashMap<>();
+    private static final LoadingCache<Locale, com.mojang.serialization.Codec<Component>> LOCALIZED_CODECS = CacheBuilder.newBuilder()
+        .maximumSize(256)
+        .build(CacheLoader.from(locale -> AdventureCodecs.COMPONENT_CODEC.xmap(
+            component -> component, // decode
+            component -> translated(component, locale) // encode
+        )));
 
     public static com.mojang.serialization.Codec<Component> localizedCodec(final @Nullable Locale l) {
         if (l == null) {
             return AdventureCodecs.COMPONENT_CODEC;
         }
-        return LOCALIZED_CODECS.computeIfAbsent(l, locale -> AdventureCodecs.COMPONENT_CODEC.xmap(
-                component -> component, // decode
-                component -> translated(component, locale) // encode
-        ));
+        return LOCALIZED_CODECS.getUnchecked(l);
     }
 
     public static String asPlain(final Component component, final Locale locale) {
@@ -250,34 +242,14 @@ public final class PaperAdventure {
     }
 
     private static Component translated(final Component component, final Locale locale) {
-        //noinspection ConstantValue
         return GlobalTranslator.render(
-                component,
-                // play it safe
-                locale != null
-                        ? locale
-                        : Locale.US
+            component,
+            // play it safe
+            locale != null
+                ? locale
+                : Locale.US
         );
     }
-
-    // TODO?
-    /*public static Component resolveWithContext(final @NotNull Component component, final @Nullable CommandSender context, final org.bukkit.entity.@Nullable Entity scoreboardSubject, final boolean bypassPermissions) throws IOException {
-        final CommandSourceStack css = context != null ? VanillaCommandWrapper.getListener(context) : null;
-        Boolean previous = null;
-        if (css != null && bypassPermissions) {
-            previous = css.bypassSelectorPermissions;
-            css.bypassSelectorPermissions = true;
-        }
-        try {
-            return asAdventure(ComponentUtils.updateForEntity(css, asVanilla(component), scoreboardSubject == null ? null : ((CraftEntity) scoreboardSubject).getHandle(), 0));
-        } catch (final CommandSyntaxException e) {
-            throw new IOException(e);
-        } finally {
-            if (css != null && previous != null) {
-                css.bypassSelectorPermissions = previous;
-            }
-        }
-    }*/
 
     // BossBar
 
@@ -388,19 +360,20 @@ public final class PaperAdventure {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static Map<Key, ? extends DataComponentValue> asAdventure(
-            final DataComponentPatch patch
+        final DataComponentPatch patch
     ) {
         if (patch.isEmpty()) {
             return Collections.emptyMap();
         }
         final Map<Key, DataComponentValue> map = new HashMap<>();
-        for (final Map.Entry<DataComponentType<?>, Optional<?>> entry : patch.entrySet()) {
+        for (final Map.Entry<DataComponentType<?>, Object> entry : patch.map.entrySet()) {
             if (entry.getKey().isTransient()) continue;
             @Subst("key:value") final String typeKey = requireNonNull(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(entry.getKey())).toString();
-            if (entry.getValue().isEmpty()) {
+            final Object patchedValue = entry.getValue();
+            if (Removed.isRemoved(patchedValue)) {
                 map.put(Key.key(typeKey), DataComponentValue.removed());
             } else {
-                map.put(Key.key(typeKey), new DataComponentValueImpl(entry.getKey().codec(), entry.getValue().get()));
+                map.put(Key.key(typeKey), new DataComponentValueImpl(entry.getKey().codec(), patchedValue));
             }
         }
         return map;
@@ -440,51 +413,32 @@ public final class PaperAdventure {
     }
 
     // Colors
-
-    public static @NotNull TextColor asAdventure(final ChatFormatting formatting) {
-        final Integer color = formatting.getColor();
-        if (color == null) {
-            throw new IllegalArgumentException("Not a valid color");
-        }
-        return TextColor.color(color);
+    public static @Nullable NamedTextColor asAdventure(final TeamColor teamColor) {
+        return NamedTextColor.NAMES.value(teamColor.getSerializedName());
     }
 
-    public static @Nullable ChatFormatting asVanilla(final TextColor color) {
-        return getByHexValue(color.value());
+    public static @Nullable TeamColor asVanilla(final NamedTextColor color) {
+        return TeamColor.byName(color.toString());
     }
-
-    // From ChatFormatting.getByHexValue patch.
-    // Paper start - add method to get by hex value
-    @org.jspecify.annotations.Nullable
-    public static ChatFormatting getByHexValue(int color) {
-        for (ChatFormatting value : ChatFormatting.values()) {
-            if (value.getColor() != null && value.getColor() == color) {
-                return value;
-            }
-        }
-
-        return null;
-    }
-    // Paper end - add method to get by hex value
 
     // Style
 
     public static net.minecraft.network.chat.Style asVanilla(final Style style) {
         final RegistryOps<Object> ops = CraftRegistry.getMinecraftRegistry().createSerializationContext(JavaOps.INSTANCE);
         final Object encoded = AdventureCodecs.STYLE_MAP_CODEC.codec()
-                .encodeStart(ops, style).getOrThrow(IllegalStateException::new);
+            .encodeStart(ops, style).getOrThrow(IllegalStateException::new);
 
         return net.minecraft.network.chat.Style.Serializer.CODEC
-                .parse(ops, encoded).getOrThrow(IllegalStateException::new);
+            .parse(ops, encoded).getOrThrow(IllegalStateException::new);
     }
 
     public static Style asAdventure(final net.minecraft.network.chat.Style style) {
         final RegistryOps<Object> ops = CraftRegistry.getMinecraftRegistry().createSerializationContext(JavaOps.INSTANCE);
         final Object encoded = net.minecraft.network.chat.Style.Serializer.CODEC
-                .encodeStart(ops, style).getOrThrow(IllegalStateException::new);
+            .encodeStart(ops, style).getOrThrow(IllegalStateException::new);
 
         return AdventureCodecs.STYLE_MAP_CODEC.codec()
-                .parse(ops, encoded).getOrThrow(IllegalStateException::new);
+            .parse(ops, encoded).getOrThrow(IllegalStateException::new);
     }
 
 }
