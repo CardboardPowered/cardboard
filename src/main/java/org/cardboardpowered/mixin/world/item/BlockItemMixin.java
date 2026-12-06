@@ -49,11 +49,11 @@ import org.cardboardpowered.bridge.server.level.ServerPlayerBridge;
 @Mixin(value = BlockItem.class, priority = 999) // Priority 999 to allow Carpet Mod
 public class BlockItemMixin implements BlockItemBridge {
 
-    @Shadow public BlockState getPlacementState(BlockPlaceContext blockactioncontext) {return null;}
+    // @Shadow public BlockState getPlacementState(BlockPlaceContext blockactioncontext) {return null;}
     // @Shadow public BlockState placeFromTag(BlockPos blockposition, World world, ItemStack itemstack, BlockState iblockdata) {return null;}
-    @Shadow public BlockPlaceContext updatePlacementContext(BlockPlaceContext blockactioncontext) {return null;}
-    @Shadow public boolean placeBlock(BlockPlaceContext blockactioncontext, BlockState iblockdata) {return false;}
-    @Shadow public boolean updateCustomBlockEntityTag(BlockPos blockposition, Level world, Player entityhuman, ItemStack itemstack, BlockState iblockdata) {return false;}
+    // @Shadow public BlockPlaceContext updatePlacementContext(BlockPlaceContext blockactioncontext) {return null;}
+    // @Shadow public boolean placeBlock(BlockPlaceContext blockactioncontext, BlockState iblockdata) {return false;}
+    // @Shadow public boolean updateCustomBlockEntityTag(BlockPos blockposition, Level world, Player entityhuman, ItemStack itemstack, BlockState iblockdata) {return false;}
     @Shadow protected boolean mustSurvive() {return false;}
 
     private org.bukkit.block.BlockState bukkit_state;
@@ -82,7 +82,7 @@ public class BlockItemMixin implements BlockItemBridge {
      * @reason BlockPlaceEvent for LilyPad
      */
     @Inject(at = @At(value = "INVOKE_ASSIGN", target =
-            "Lnet/minecraft/world/item/BlockItem;updateCustomBlockEntityTag(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)Z"),
+            "Lnet/minecraft/world/item/BlockItem;updateCustomBlockEntityTag(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)Z"),
             method = "place(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;", cancellable = true)
     public void doBukkitEvent_DoBlockPlaceEventForWaterlilies(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> ci) {
         // Singleplayer: the client predicts placement on its own ClientLevel; only the server fires Bukkit events.

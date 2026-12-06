@@ -14,6 +14,10 @@ import org.jspecify.annotations.Nullable;
 
 public class CraftCreakingHeart extends CraftBlockEntityState<CreakingHeartBlockEntity> implements CreakingHeart {
 
+	public CraftCreakingHeart(World world, CreakingHeartBlockEntity blockEntity) {
+        super(world, blockEntity, true);
+    }
+	
 	public CraftCreakingHeart(World world, CreakingHeartBlockEntity blockEntity, boolean useSnapshot) {
         super(world, blockEntity, useSnapshot);
     }

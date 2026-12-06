@@ -21,6 +21,10 @@ import org.jetbrains.annotations.NotNull;
 
 public class CraftDecoratedPot extends CraftBlockEntityState<DecoratedPotBlockEntity> implements DecoratedPot {
 
+    public CraftDecoratedPot(World world, DecoratedPotBlockEntity blockEntity) {
+        super(world, blockEntity, true); // TODO: Test
+    }
+	
     public CraftDecoratedPot(World world, DecoratedPotBlockEntity blockEntity, boolean useSnapshot) {
         super(world, blockEntity, useSnapshot);
     }

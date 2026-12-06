@@ -18,9 +18,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class TntBlockMixin {
 
     @Inject (method = "onProjectileHit", at = @At (value = "INVOKE",
-            target = "Lnet/minecraft/world/level/block/TntBlock;prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z"),
+            target = "Lnet/minecraft/world/level/block/TntBlock;prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)Z"),
             cancellable = true)
-    private void bukkit_entityChangeBlockEvent(Level world, BlockState state, BlockHitResult hit, Projectile projectile, CallbackInfo ci) {
+    private void cardboard$tntBlock_EntityChangeBlockEvent(Level level, BlockState state, BlockHitResult hit, Projectile projectile, CallbackInfo ci) {
         if (!CraftEventFactory.callEntityChangeBlockEvent(projectile, hit.getBlockPos(), Blocks.AIR.defaultBlockState())) { ci.cancel(); }
     }
 }

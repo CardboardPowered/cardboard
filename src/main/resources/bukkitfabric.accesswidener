@@ -81,7 +81,6 @@ accessible	field	net/minecraft/world/entity/LivingEntity	lastDamageStamp	J
 mutable	field	net/minecraft/world/entity/LivingEntity	lastDamageStamp	J
 accessible	field	net/minecraft/world/entity/LivingEntity	brain	Lnet/minecraft/world/entity/ai/Brain;
 accessible	method	net/minecraft/world/entity/LivingEntity	isAlwaysExperienceDropper	()Z
-accessible	method	net/minecraft/world/entity/LivingEntity	blockedByItem	(Lnet/minecraft/world/entity/LivingEntity;)V
 accessible	method	net/minecraft/world/entity/LivingEntity	createWitherRose	(Lnet/minecraft/world/entity/LivingEntity;)V
 accessible	method	net/minecraft/world/entity/LivingEntity	jumpFromGround	()V
 accessible	method	net/minecraft/world/entity/LivingEntity	doAutoAttackOnTouch	(Lnet/minecraft/world/entity/LivingEntity;)V
@@ -108,9 +107,6 @@ mutable	field	net/minecraft/world/entity/item/ItemEntity	target	Ljava/util/UUID;
 accessible	method	net/minecraft/world/entity/item/ItemEntity	merge	(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V
 accessible	method	net/minecraft/world/entity/item/ItemEntity	merge	(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/world/item/ItemStack;)V
 accessible	class	net/minecraft/world/entity/monster/zombie/Zombie$ZombieAttackTurtleEggGoal
-accessible	field	net/minecraft/world/entity/monster/zombie/Zombie	conversionTime	I
-mutable	field	net/minecraft/world/entity/monster/zombie/Zombie	conversionTime	I
-accessible	method	net/minecraft/world/entity/monster/zombie/Zombie	startUnderWaterConversion	(I)V
 # accessible	field	net/minecraft/entity/player/PlayerInventory	combinedInventory	Ljava/util/List;
 # mutable	field	net/minecraft/entity/player/PlayerInventory	combinedInventory	Ljava/util/List;
 accessible	method	net/minecraft/world/entity/player/Inventory	hasRemainingSpaceForItem	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z
@@ -199,8 +195,6 @@ accessible	field	net/minecraft/world/level/block/entity/BeaconBlockEntity	levels
 mutable	field	net/minecraft/world/level/block/entity/BeaconBlockEntity	levels	I
 accessible	field	net/minecraft/world/level/block/entity/BeaconBlockEntity	name	Lnet/minecraft/network/chat/Component;
 mutable	field	net/minecraft/world/level/block/entity/BeaconBlockEntity	name	Lnet/minecraft/network/chat/Component;
-accessible	field	net/minecraft/world/level/block/entity/BedBlockEntity	color	Lnet/minecraft/world/item/DyeColor;
-mutable	field	net/minecraft/world/level/block/entity/BedBlockEntity	color	Lnet/minecraft/world/item/DyeColor;
 accessible	field	net/minecraft/world/level/block/entity/BlockEntity	type	Lnet/minecraft/world/level/block/entity/BlockEntityType;
 mutable	field	net/minecraft/world/level/block/entity/BlockEntity	type	Lnet/minecraft/world/level/block/entity/BlockEntityType;
 accessible	field	net/minecraft/world/level/block/entity/BlockEntity	level	Lnet/minecraft/world/level/Level;
@@ -276,9 +270,6 @@ extendable	class	net/minecraft/core/BlockPos$1
 extendable	class	net/minecraft/core/BlockPos$2
 accessible	field	net/minecraft/core/BlockPos$2	nextPos	Lnet/minecraft/core/BlockPos$MutableBlockPos;
 mutable	field	net/minecraft/core/BlockPos$2	nextPos	Lnet/minecraft/core/BlockPos$MutableBlockPos;
-extendable	class	net/minecraft/core/Direction$Axis$1
-extendable	class	net/minecraft/core/Direction$Axis$2
-extendable	class	net/minecraft/core/Direction$Axis$3
 # accessible	field	net/minecraft/util/math/Direction$Axis	name	Ljava/lang/String;
 # mutable	field	net/minecraft/util/math/Direction$Axis	name	Ljava/lang/String;
 extendable	class	net/minecraft/core/Direction
@@ -288,7 +279,6 @@ extendable	class	net/minecraft/core/Direction
 # mutable	field	net/minecraft/util/math/Direction	name	Ljava/lang/String;
 accessible	field	net/minecraft/core/Direction	BY_2D_DATA	[Lnet/minecraft/core/Direction;
 extendable	class	net/minecraft/ChatFormatting
-accessible	field	net/minecraft/ChatFormatting	name	Ljava/lang/String;
 accessible	field	net/minecraft/ChatFormatting	code	C
 accessible	field	net/minecraft/core/Vec3i	x	I
 mutable	field	net/minecraft/core/Vec3i	x	I
@@ -743,7 +733,6 @@ accessible method net/minecraft/world/item/crafting/RecipeMap <init> (Lcom/googl
 accessible field net/minecraft/world/item/crafting/RecipeManager recipes Lnet/minecraft/world/item/crafting/RecipeMap;
 accessible field net/minecraft/world/item/crafting/RecipeMap byType Lcom/google/common/collect/Multimap;
 accessible field net/minecraft/world/item/crafting/RecipeMap byKey Ljava/util/Map;
-accessible field net/minecraft/world/item/crafting/TransmuteRecipe result Lnet/minecraft/world/item/ItemStackTemplate;
 accessible field net/minecraft/world/item/crafting/TransmuteRecipe input Lnet/minecraft/world/item/crafting/Ingredient;
 accessible field net/minecraft/world/item/crafting/TransmuteRecipe material Lnet/minecraft/world/item/crafting/Ingredient;
 accessible field net/minecraft/world/item/crafting/SmithingTrimRecipe template Lnet/minecraft/world/item/crafting/Ingredient;
@@ -841,13 +830,9 @@ accessible field net/minecraft/world/entity/animal/turtle/Turtle goingHome Z
 accessible method net/minecraft/world/entity/animal/turtle/Turtle setHasEgg (Z)V
 accessible field net/minecraft/world/entity/item/PrimedTnt explosionPower F
 accessible field net/minecraft/world/entity/item/PrimedTnt owner Lnet/minecraft/world/entity/EntityReference;
-accessible field net/minecraft/world/entity/monster/skeleton/Skeleton conversionTime I
 accessible field net/minecraft/world/entity/monster/skeleton/Skeleton DATA_STRAY_CONVERSION_ID Lnet/minecraft/network/syncher/EntityDataAccessor;
-accessible field net/minecraft/world/entity/monster/skeleton/Skeleton inPowderSnowTime I
 accessible method net/minecraft/world/entity/animal/feline/Ocelot isTrusting ()Z
 accessible method net/minecraft/world/entity/animal/feline/Ocelot setTrusting (Z)V
-accessible method net/minecraft/world/entity/monster/EnderMan teleport ()Z
-accessible method net/minecraft/world/entity/monster/EnderMan teleportTowards (Lnet/minecraft/world/entity/Entity;)Z
 accessible field net/minecraft/world/entity/monster/Endermite life I
 accessible field net/minecraft/world/entity/animal/cow/MushroomCow stewEffects Lnet/minecraft/world/item/component/SuspiciousStewEffects;
 accessible field net/minecraft/world/entity/monster/zombie/Zombie DATA_DROWNED_CONVERSION_ID Lnet/minecraft/network/syncher/EntityDataAccessor;

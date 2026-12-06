@@ -74,7 +74,7 @@ public class ReloadableServerRegistriesMixin {
 	/**
 	 * @author Cardboard
 	 * @reason Implement Paper's "Add RegistryAccess for managing Registries".patch
-	 */
+	 *
     @Overwrite
     public static CompletableFuture<ReloadableServerRegistries.LoadResult> reload(
     		final LayeredRegistryAccess<RegistryLayer> context, final List<PendingTags<?>> updatedContextTags, final ResourceManager manager, final Executor executor
@@ -86,6 +86,7 @@ public class ReloadableServerRegistriesMixin {
     	return RegistryDataLoader.load(manager, contextRegistriesWithTags, RegistryDataLoader.RELOADABLE_REGISTRIES, executor)
     			.thenApplyAsync(newlyLoadedRegistries -> createAndValidateFullContext(context, loadingContextWithTags, newlyLoadedRegistries), executor);
     }
+    */
     
     @Shadow
     private static ReloadableServerRegistries.LoadResult createAndValidateFullContext(

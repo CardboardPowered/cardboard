@@ -652,6 +652,9 @@ public abstract class ServerPlayerMixin extends PlayerMixin implements CommandSo
     }
     */
 
+    // TODO: 26.3
+    
+    /*
     @SuppressWarnings("deprecation")
     @Inject(at = @At("RETURN"),
             method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
@@ -685,6 +688,7 @@ public abstract class ServerPlayerMixin extends PlayerMixin implements CommandSo
         }
         // cardboard_stored_entity = null;
     }
+    */
 
     @Inject(method = "setRespawnPosition", at = @At("HEAD"), cancellable = true)
     public void setRespawnPositionPaper(RespawnConfig respawnConfig, boolean displayInChat, CallbackInfo ci) {

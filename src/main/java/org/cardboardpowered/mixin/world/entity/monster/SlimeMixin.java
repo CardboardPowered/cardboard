@@ -3,13 +3,15 @@ package org.cardboardpowered.mixin.world.entity.monster;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+
+import net.minecraft.world.entity.monster.cubemob.AbstractCubeMob;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import org.cardboardpowered.mixin.world.entity.EntityMixin;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.cardboardpowered.bridge.world.entity.monster.SlimeBridge;
 
-@Mixin(Slime.class)
+@Mixin(AbstractCubeMob.class)
 public class SlimeMixin extends EntityMixin implements SlimeBridge {
 
     @Shadow public int getSize() {return 0;}
@@ -20,10 +22,12 @@ public class SlimeMixin extends EntityMixin implements SlimeBridge {
         setSize(i, flag);
     }
 
+    /*
     private boolean cancelRemove_B;
     private List<net.minecraft.world.entity.LivingEntity> slimes_B = new ArrayList<>();
 
     private final Random randoms = new Random();
+    */
 
     // TODO: 1.19
     /*@Redirect(at = @At(value = "INVOKE", target = "Ljava/util/Random;nextInt(I)I"), method = "remove")

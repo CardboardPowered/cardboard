@@ -3,6 +3,7 @@ package org.cardboardpowered.mixin.world.level.block.entity;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -73,7 +74,7 @@ public abstract class BrewingStandBlockEntityMixin implements Container, Contain
      * @reason BrewingStandFuelEvent
      */
     @Inject(at = @At("HEAD"), method = "serverTick", cancellable = true)
-    private static void doBukkitEvent_BrewingStandFuelEvent(Level world, BlockPos pos, BlockState state, BrewingStandBlockEntity be, CallbackInfo ci) {
+    private static void doBukkitEvent_BrewingStandFuelEvent(ServerLevel world, BlockPos pos, BlockState state, BrewingStandBlockEntity be, CallbackInfo ci) {
         ItemStack itemstack = (ItemStack) ((BrewingStandBlockEntityBridge)be).cardboard_getInventory().get(4);
 
         if (be.fuel <= 0 && itemstack.getItem() == Items.BLAZE_POWDER) {

@@ -32,6 +32,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gamerules.GameRules;
 
@@ -176,7 +177,7 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
     protected abstract ItemEntity createItemStackToDrop(ItemStack itemStack, boolean bl, boolean bl2);
 
     @Shadow
-    public abstract void swing(InteractionHand interactionHand);
+    public abstract boolean swing(InteractionHand interactionHand, SwingAnimation swingAnimation, boolean bl);
 
     @Shadow
     public ItemStack useItem;
@@ -219,7 +220,7 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
         if (stack.isEmpty()) {
             return null;
         } else if (this.level().isClientSide()) {
-            this.swing(InteractionHand.MAIN_HAND);
+            this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
             return null;
         } else {
             ItemEntity itemEntity = this.createItemStackToDrop(stack, randomizeMotion, includeThrower);

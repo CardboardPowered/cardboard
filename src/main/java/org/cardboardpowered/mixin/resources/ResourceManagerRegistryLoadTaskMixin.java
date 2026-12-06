@@ -3,6 +3,7 @@ package org.cardboardpowered.mixin.resources;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
+import org.cardboardpowered.bridge.resources.RegistryLoadTaskBridge;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -53,7 +54,11 @@ public class ResourceManagerRegistryLoadTaskMixin<T> extends RegistryLoadTask<T>
 	@Shadow
 	private ResourceManager resourceManager;
 	
+	@Overwrite
 	public CompletableFuture<?> load(final RegistryInfoLookup context, final Executor executor) {
+		
+		((RegistryLoadTaskBridge)(Object)this).cardboard$registryLookupContext(context);
+		
 		FileToIdConverter lister = FileToIdConverter.registry(this.registryKey());
 		return CompletableFuture.supplyAsync(() -> lister.listMatchingResources(this.resourceManager), executor)
 				.thenCompose(registryResources -> {

@@ -60,6 +60,7 @@ import org.bukkit.craftbukkit.CraftRegistry;
 import org.bukkit.craftbukkit.block.CraftBiome;
 import org.bukkit.craftbukkit.damage.CraftDamageEffect;
 import org.bukkit.craftbukkit.damage.CraftDamageSource;
+import org.bukkit.craftbukkit.damage.CraftDamageSourceBuilder;
 import org.bukkit.craftbukkit.enchantments.CraftEnchantment;
 import org.bukkit.craftbukkit.entity.CraftMannequin;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
@@ -176,20 +177,24 @@ public class PaperServerInternalAPIBridge implements InternalAPIBridge {
 
 	@Override
 	public Predicate<CommandSourceStack> restricted(Predicate<CommandSourceStack> predicate, boolean restricted) {
-		// TODO Auto-generated method stub
-		return null;
+        record RestrictedPredicate(Predicate<CommandSourceStack> predicate, boolean restricted) implements Predicate<CommandSourceStack>
+        {
+            @Override
+            public boolean test(CommandSourceStack commandSourceStack) {
+                return this.predicate.test(commandSourceStack);
+            }
+        }
+        return new RestrictedPredicate(predicate, restricted);
 	}
 
 	@Override
 	public Builder createDamageSourceBuilder(DamageType damageType) {
-		// TODO Auto-generated method stub
-		return null;
+		return new CraftDamageSourceBuilder(damageType);
 	}
 
 	@Override
 	public String getTranslationKey(EntityType entityType) {
-		// TODO Auto-generated method stub
-		return null;
+		return org.bukkit.craftbukkit.entity.CraftEntityType.bukkitToMinecraft(entityType).getDescriptionId();
 	}
 
 	@Override
